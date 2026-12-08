@@ -294,6 +294,8 @@ const strip=h=>{const o={};COLS.forEach(c=>o[c]=h[c]??'');o.ghiChu=h.ghiChu||[];
 const GAS=typeof google!=='undefined'&&google.script&&google.script.run;
 const K={data:'nhaQ7_houses_v1',q:'nhaQ7_queue_v1',cfg:'nhaQ7_cfg_v1'};
 let cfg=ls.get(K.cfg,{url:'',key:''});
+// link Sheet điền sẵn (không có mã bí mật thì link này không đọc/sửa được gì)
+const DEF_URL='https://script.google.com/macros/s/AKfycbyufB7V0GRtx18oZIg3h8zmD4SVsism1N311BjybAC53kdlYWArYkksPPjlUyz72xGbnA/exec';
 let queue=ls.get(K.q,[]);
 const online=()=>GAS||!!cfg.url;
 async function remote(action,payload){
@@ -693,11 +695,15 @@ $('dYes').onclick=()=>{$('mDel').classList.remove('on');const id=cur.id;houses=h
 }
 
 /* ===== Cài đặt, xuất / nhập ===== */
-$('bSet').onclick=()=>{$('cUrl').value=cfg.url;$('cKey').value=cfg.key;$('setInfo').textContent=`${houses.length} căn · ${GAS?'đang chạy trên Google':cfg.url?'đã kết nối Google Sheet':'chỉ lưu trong máy này'}${queue.length?` · ${queue.length} thay đổi chờ gửi`:''}`;showLast();renderKv();$('mSet').classList.add('on')};
+$('bSet').onclick=()=>{$('cUrl').value=cfg.url||DEF_URL;$('cKey').value=cfg.key;$('setInfo').textContent=`${houses.length} căn · ${GAS?'đang chạy trên Google':cfg.url?'đã kết nối Google Sheet':'chỉ lưu trong máy này'}${queue.length?` · ${queue.length} thay đổi chờ gửi`:''}`;showLast();renderKv();$('mSet').classList.add('on')};
 $('cClose').onclick=()=>$('mSet').classList.remove('on');
 $('cSave').onclick=async()=>{
-  cfg={url:$('cUrl').value.trim(),key:$('cKey').value.trim()};ls.set(K.cfg,cfg);
-  if(!cfg.url){toast('Đã tắt đồng bộ');return}
+  let u=$('cUrl').value.replace(/\s+/g,''),k=$('cKey').value.trim();
+  if(/^https?:/i.test(k)&&!/^https?:/i.test(u))[u,k]=[k,u]; // lỡ dán ngược 2 ô
+  if(!u&&k)u=DEF_URL; // chỉ nhập mã bí mật → dùng link Sheet mặc định
+  cfg={url:u,key:k};ls.set(K.cfg,cfg);$('cUrl').value=u;$('cKey').value=k;
+  if(!cfg.url){toast('Đã tắt đồng bộ (chưa nhập mã bí mật)');return}
+  if(!cfg.key){toast('Hãy nhập mã bí mật vào ô thứ hai');return}
   toast('Đang kết nối…');
   try{const l=await remote('list');
     if(!l.length&&houses.length){await remote('bulk',houses.map(strip));queue=[];ls.set(K.q,queue);toast(`Đã đưa ${houses.length} căn lên Google Sheet`)}
