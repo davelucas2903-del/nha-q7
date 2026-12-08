@@ -855,7 +855,7 @@ if(location.hash==='#dtk'&&window.opener)boot.then(()=>{try{opener.postMessage({
 /* Dò vị trí theo tên đường cho tin mới chưa có link Google Maps (OpenStreetMap, 1 lượt/giây) */
 let geoBusy=false;
 async function geoFix(max){
-  if(geoBusy)return;geoBusy=true;const MK='RẤT GẦN ĐÚNG (giữa phường)';let n=0,sent=0;const done=[],cache={};
+  if(geoBusy){geoFix.again=Math.max(geoFix.again||0,max);return}geoBusy=true;const MK='RẤT GẦN ĐÚNG (giữa phường)';let n=0,sent=0;const done=[],cache={};
   const save10=()=>{const b=done.slice(sent);sent=done.length;if(!b.length)return;if(online())b.forEach(h=>enqueue('save',strip(h)));else saveLocal()};
   try{for(const h of houses){
     if(n>=max)break;if(!String(h.moTa||'').includes(MK))continue;
@@ -872,7 +872,7 @@ async function geoFix(max){
       h.moTa=h.moTa.replace('📍 Vị trí '+MK+' — cần kéo chấm lại','📍 Vị trí theo tên đường '+st+' (gần đúng) — khi khảo sát nhớ kéo chấm lại')}
     else h.moTa=h.moTa.replace(MK,'RẤT GẦN ĐÚNG (giữa phường, không dò được tên đường)');
     h._hay=h._tx=null;done.push(h);if(done.length%10===0)save10()} // gửi dần từng 10 căn, lỡ đóng app giữa chừng không mất
-  }finally{geoBusy=false}
+  }finally{geoBusy=false;if(geoFix.again){const m=geoFix.again;geoFix.again=0;setTimeout(()=>geoFix(m),1000)}}
   if(!done.length)return;
   save10();
   drawChips();mode==='list'?renderList():renderForm();toast(`Đã dò vị trí theo tên đường cho ${done.length} căn`);
