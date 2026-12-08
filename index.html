@@ -856,7 +856,9 @@ if(location.hash==='#dtk'&&window.opener)boot.then(()=>{try{opener.postMessage({
 let geoBusy=false;
 async function geoFix(max){
   if(geoBusy){geoFix.again=Math.max(geoFix.again||0,max);return}geoBusy=true;const MK='RẤT GẦN ĐÚNG (giữa phường)';let n=0,sent=0;const done=[],cache={};
-  const save10=()=>{const b=done.slice(sent);sent=done.length;if(!b.length)return;if(online())b.forEach(h=>enqueue('save',strip(h)));else saveLocal()};
+  // giữa chừng chỉ lưu trong máy; cuối cùng gửi Sheet 1 lần (nhiều căn → gửi cả bảng, nhanh hơn gửi từng căn)
+  const save10=fin=>{saveLocal();if(!fin||!online())return;const b=done.slice(sent);sent=done.length;if(!b.length)return;
+    if(b.length>25){queue=queue.filter(o=>o.a!=='save'||!b.some(h=>h.id===o.p.id));enqueue('bulk',houses.map(strip))}else b.forEach(h=>enqueue('save',strip(h)))};
   try{for(const h of houses){
     if(n>=max)break;if(!String(h.moTa||'').includes(MK))continue;
     const st=streetOf(h),d=distOf(h),W=WARD2[wardOf(h)];let ll=null;
@@ -874,7 +876,7 @@ async function geoFix(max){
     h._hay=h._tx=null;done.push(h);if(done.length%10===0)save10()} // gửi dần từng 10 căn, lỡ đóng app giữa chừng không mất
   }finally{geoBusy=false;if(geoFix.again){const m=geoFix.again;geoFix.again=0;setTimeout(()=>geoFix(m),1000)}}
   if(!done.length)return;
-  save10();
+  save10(true);
   drawChips();mode==='list'?renderList():renderForm();toast(`Đã dò vị trí theo tên đường cho ${done.length} căn`);
 }
 boot.then(()=>setTimeout(()=>geoFix(40),8000));
