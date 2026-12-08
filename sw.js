@@ -1,5 +1,5 @@
-// Giữ khung app để mở được cả khi mất mạng (bản đồ nền vẫn cần mạng)
-const C = 'nhaq7-v2';
+﻿// Giữ khung app để mở được cả khi mất mạng (bản đồ nền vẫn cần mạng)
+const C = 'nhaq7-v4';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css',
   'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js'];
