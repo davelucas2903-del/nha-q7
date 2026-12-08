@@ -53,6 +53,7 @@ button{cursor:pointer;border:0;background:none}
 .item .d{flex:none;font-size:13px;font-weight:700;color:var(--blue);white-space:nowrap}
 .empty{color:var(--mute);padding:20px 4px;text-align:center}
 label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px;font-weight:500}
+label.ck{display:flex;gap:10px;align-items:center;margin:2px 0;padding:6px 0;font-size:15px;color:inherit;font-weight:400}label.ck input{width:20px;height:20px}
 .in{width:100%;border:1px solid #cfd3d8;border-radius:10px;padding:11px 12px;font-size:16px;background:#fff}
 .in:focus{outline:2px solid var(--blue);border-color:transparent}
 .r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -153,9 +154,12 @@ a.btn{text-decoration:none;color:inherit}
   <div class="acts"><button class="btn w" id="xCsv">Xuất Excel</button><button class="btn w" id="xJson">Sao lưu</button><button class="btn w" id="xImp">Nhập file</button></div>
   <input type="file" id="fImp" accept=".json,.csv" hidden>
   <label>Cập nhật giá từ daitheky</label>
-  <div class="meta">Trên <b>máy tính</b>: kéo nút xanh dưới đây lên <b>thanh dấu trang</b> của Chrome (một lần). Khi muốn cập nhật: mở daitheky → trang <b>Bí kíp tổng</b> (đã đăng nhập) → bấm dấu trang <b>Cập nhật Nhà Q7</b>. App tự tải toàn bộ tin Quận 7, căn nào đổi giá thì ghi giá mới + lịch sử giá, tin mới thì thêm vào bản đồ.</div>
+  <div class="meta">Trên <b>máy tính</b>: kéo nút xanh dưới đây lên <b>thanh dấu trang</b> của Chrome (một lần). Khi muốn cập nhật: mở daitheky → trang <b>Bí kíp tổng</b> (đã đăng nhập) → bấm dấu trang <b>Cập nhật Nhà Q7</b>. App tự tải toàn bộ tin các khu vực chọn bên dưới, căn nào đổi giá thì ghi giá mới + lịch sử giá, tin mới thì thêm vào bản đồ, tin bị gỡ thì chuyển màu tím.</div>
   <div class="acts"><a class="btn w" id="bmk" href="#">⇪ Cập nhật Nhà Q7</a></div>
   <div class="meta" id="dtkLast"></div>
+  <label>Khu vực lấy tin daitheky</label>
+  <div class="meta">Chọn trên máy tính đang chạy lịch 7h sáng (dấu trang và lịch tự động đều dùng danh sách này).</div>
+  <div id="kvBox"></div>
   <div class="acts"><button class="btn pri w" id="cClose">Đóng</button></div>
 </div></div>
 
@@ -482,20 +486,87 @@ async function routeFrom(from,save){
     if(cur===h){refreshRoute();refreshAnl();map.fitBounds(L.latLngBounds(R.legs.flatMap(l=>l.p)),{padding:[40,40],paddingBottomRight:[0,innerHeight*.35]})}
   }catch(e){toast('Không tìm được đường (mất mạng?) — thử vẽ tay')}
 }
+/* Điểm bắt đầu mũi tên — dữ liệu đường OpenStreetMap:
+   1) đường chính ghi trong địa chỉ (VD "1135/12 Huỳnh Tấn Phát" → bắt đầu từ đầu hẻm trên đường Huỳnh Tấn Phát)
+   2) không đọc được tên đường → con đường lớn gần nhất */
+async function ovp(q){ // thử lần lượt các máy chủ Overpass (máy chủ công cộng hay quá tải)
+  for(const e of ['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter']){
+    try{const r=await fetch(e,{method:'POST',body:'data='+encodeURIComponent('[out:json][timeout:25];'+q)});if(r.ok)return JSON.parse(await r.text())}catch(err){}}
+  throw new Error('overpass down');
+}
+// tên đường chính trong địa chỉ: "1135/12 Huỳnh Tấn Phát" → "Huỳnh Tấn Phát"; "49 Đường số 4 - KDC…" → "Đường số 4"
+// nhà trong hẻm: địa chỉ có "hẻm" hoặc số dạng 98.131 / 1135/12
+const isHem=h=>!tagsOf(h).mt.on&&(/^\s*\d+\s*[\/.]\s*\d+/.test(String(h.ten||''))||/hẻm|\bhxh\b|\bhxm\b/.test(txtOf(h)));
+function streetOf(h){
+  let s=String(h.ten||'').normalize('NFC').replace(/\(.*?\)/g,' ').split(/\s[-–]\s|,/)[0];
+  const ds=s.match(/đường\s+số\s+\d+[a-z]?/i);if(ds)return ds[0];
+  const STOP=/^(hẻm|hxh|kiệt|ngõ|tờ|thửa|lô|số|cc|kdc|block|căn|nhà|đất|mặt|phố|tiền|mt|góc)$/i;
+  let best=[],g=[];
+  for(const t of s.split(/\s+/).concat(['0'])){if(/\d/.test(t)||STOP.test(t)){if(g.length>best.length)best=g;g=[]}else if(t)g.push(t)}
+  return best.length>=2?best.join(' '):'';
+}
+async function nomStreet(name,h){
+  const d=0.015,u=`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(name)}&viewbox=${h.lng-d},${+h.lat+d},${+h.lng+d},${h.lat-d}&bounded=1&polygon_geojson=1&limit=40&accept-language=vi`;
+  const j=await fetch(u).then(r=>r.json());
+  const ways=[];
+  for(const r of j||[]){if(r.category!=='highway'||!r.geojson)continue;const g=r.geojson;
+    const lines=g.type==='LineString'?[g.coordinates]:g.type==='MultiLineString'?g.coordinates:[];
+    lines.forEach(c=>ways.push({tags:{name:r.name||name},geometry:c.map(([lon,lat])=>({lat,lon}))}))}
+  return ways;
+}
+function closestOn(ways,h){
+  const k=Math.cos(h.lat*Math.PI/180)*111320,m=110540;let best=null;
+  for(const w of ways){const g=w.geometry||[];
+    for(let i=1;i<g.length;i++){
+      const ax=(g[i-1].lon-h.lng)*k,ay=(g[i-1].lat-h.lat)*m,bx=(g[i].lon-h.lng)*k,by=(g[i].lat-h.lat)*m,dx=bx-ax,dy=by-ay,L2=dx*dx+dy*dy;
+      const t=L2?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/L2)):0,px=ax+t*dx,py=ay+t*dy,d=Math.hypot(px,py);
+      if(!best||d<best.d)best={d,lat:+(h.lat+py/m).toFixed(6),lng:+(h.lng+px/k).toFixed(6),name:(w.tags||{}).name||'Đường lớn'}}}
+  return best;
+}
+const nameKey=s=>String(s||'').normalize('NFC').toLowerCase().replace(/^\s*(đường|duong)\s+/,'').trim();
+async function startPoint(h){
+  // 1) đường chính ghi trong địa chỉ
+  const st=streetOf(h);
+  if(st){try{const w=await nomStreet(st,h);const s=closestOn(w,h);if(s&&s.d<1500){s.kind='addr';return s}}catch(e){}}
+  // 2) đường lớn gần nhất
+  const j=await ovp(`way(around:1500,${h.lat},${h.lng})[highway~"^(motorway|trunk|primary|secondary|tertiary)$"];out tags geom;`);
+  const s=closestOn(j.elements||[],h);if(s){s.kind='main';return s}
+  throw new Error('no road');
+}
+// giữ lại đoạn cuối (≤ len mét) của một đoạn đường — để mũi tên bắt đầu ngay đầu hẻm
+function tail(p,len){let acc=0;for(let i=p.length-1;i>0;i--){const d=map.distance(p[i-1],p[i]);if(acc+d>=len){const t=(len-acc)/d,a=p[i-1],b=p[i];return [[+(b[0]+(a[0]-b[0])*t).toFixed(6),+(b[1]+(a[1]-b[1])*t).toFixed(6)],...p.slice(i)]}acc+=d}return p}
+async function routeMain(h,quiet){
+  if(routeMain.busy===h.id)return;routeMain.busy=h.id;
+  if(!quiet)toast('Đang tìm đường từ đầu hẻm / đường lớn…');
+  try{
+    const s=await startPoint(h);let R;
+    const lab=s.kind==='addr'?'đường '+s.name+' (theo địa chỉ)':'đường lớn gần nhất '+s.name;
+    if(s.d<20)R=isHem(h)
+      ?{legs:[{n:'Đầu hẻm trên '+s.name,p:[[s.lat,s.lng],[+h.lat,+h.lng]],c:'y'}],src:`⚠ Nhà trong hẻm nhưng chấm đang nằm ngay trên đường ${s.name} (vị trí gần đúng). Dời chấm vào đúng chỗ trong hẻm (nút "Chạm bản đồ để dời" hoặc "Đặt tại chỗ tôi đứng") — app tự vẽ lại mũi tên từ đầu hẻm.`,t:now()}
+      :{legs:[{n:s.name,p:[[s.lat,s.lng],[+h.lat,+h.lng]],c:'b'}],src:`Nhà mặt tiền ${lab}`,t:now()};
+    else{R=await findRoute(s,h);R.src=`Bắt đầu từ ${lab}`;
+      const f=R.legs[0];
+      if(f&&nameKey(f.n)===nameKey(s.name)&&R.legs.length>1){f.p=tail(f.p,40);f.c='b';f.n='Đầu hẻm trên '+s.name}
+      else R.legs.unshift({n:'Đầu hẻm trên '+s.name,p:[[s.lat,s.lng],f.p[0]],c:'b'})}
+    R.auto=true;h.duongDi=R;tmpRoute=null;persist(h,true,true);
+    if(cur===h){refreshRoute();refreshAnl();map.fitBounds(L.latLngBounds(R.legs.flatMap(l=>l.p).concat([[+h.lat,+h.lng]])),{padding:[50,50],maxZoom:18})}
+  }catch(e){if(!quiet||cur===h)toast('Chưa tìm được đường lớn gần nhất (mất mạng?) — thử lại hoặc vẽ tay')}
+  routeMain.busy=null;
+}
 function saveTmp(){const h=cur;if(tmpRoute&&tmpRoute.id===h.id){const{id,tmp,...R}=tmpRoute;h.duongDi=R;tmpRoute=null}}
 function setLegColor(i){const h=cur;if(!h)return;const R=routeOf(h);if(!R)return;saveTmp();
-  const L2=legsOf(h);L2[i].c=NEXTC[L2[i].c];h.duongDi.src=(h.duongDi.src||'').replace(/ · đã sửa.*$/,'')+' · đã sửa sau khảo sát';h.duongDi.t=now();
+  const L2=legsOf(h);L2[i].c=NEXTC[L2[i].c];h.duongDi.auto=false;h.duongDi.src=(h.duongDi.src||'').replace(/ · đã sửa.*$/,'')+' · đã sửa sau khảo sát';h.duongDi.t=now();
   persist(h,true);refreshRoute();refreshAnl();toast(RC[L2[i].c].t)}
 function routeHTML(h){
   const R=routeOf(h);
   const leg=`<div class="legend">${Object.values(RC).map(r=>`<div><span style="background:${r.c}"></span>${r.t}</div>`).join('')}</div>`;
-  if(!R)return `<label>Đường dẫn khách</label>${leg}<div class="meta">Chưa có đường. Bấm "Tìm đường từ chỗ tôi" hoặc chọn điểm bắt đầu (đầu hẻm, đường lớn, chỗ hẹn khách).</div>`+btns(h);
+  if(!R)return `<label>Đường dẫn khách</label>${leg}<div class="meta">Đang tìm đường từ con đường lớn gần nhất vào nhà…</div>`+btns(h);
   const tot=R.legs.reduce((s,l)=>s+legLen(l),0);
   return `<label>Đường dẫn khách · ${fmtM(tot)}</label>${leg}
    ${R.legs.map((l,i)=>`<button class="leg" data-leg="${i}"><i style="background:${RC[l.c].c}"></i><span>${esc(l.n)} · ${fmtM(legLen(l))}</span><b>đổi màu</b></button>`).join('')}
    <div class="meta">${R.tmp?'⚠ Đường tạm tính từ chỗ bạn đứng — chưa lưu.':esc(R.src||'')+(R.t?' · '+esc(R.t):'')} Chạm vào đoạn (trên bản đồ hoặc danh sách) để đổi màu cam → xanh → vàng.</div>
    ${R.tmp?`<div class="acts"><button class="btn blue w" id="rSave">Lưu đường này</button></div>`:''}`+btns(h);
-  function btns(h){return `<div class="acts"><button class="btn w" id="rMe">🧭 Tìm đường từ chỗ tôi</button><button class="btn w" id="rFrom">📍 Chọn điểm bắt đầu</button></div>
+  function btns(h){return `<div class="acts"><button class="btn w" id="rMe">🛣 Tìm lại từ đường lớn</button><button class="btn w" id="rFrom">📍 Chọn điểm bắt đầu khác</button></div>
    <div class="acts"><button class="btn w" id="rDraw">✏ Vẽ tay theo khảo sát</button>${legsOf(h).length?`<button class="btn red w" id="rDel">Xoá đường</button>`:''}</div>`}
 }
 function refreshRoute(){if(cur&&mode==='form'&&$('rt'))$('rt').innerHTML=routeHTML(cur);drawRoute()}
@@ -527,12 +598,12 @@ function openHouse(id){
   const prev=cur;cur=houses.find(h=>h.id===id);if(!cur)return;
   if(prev!==cur)tmpRoute=null;
   renderForm();
-  // chưa có đường đã lưu mà biết vị trí bạn → tự hiện đường tạm từ chỗ bạn tới nhà
-  if(!legsOf(cur).length&&me&&!(tmpRoute&&tmpRoute.id===cur.id)&&map.distance([me.lat,me.lng],[cur.lat,cur.lng])<15000){const h=cur;setTimeout(()=>{if(cur===h&&!legsOf(h).length)routeFrom(me,false)},50)}if(shState==='min')sheetTo('mid');
+  // chưa có đường → tự tìm đường từ con đường lớn gần nhất vào nhà, lưu luôn
+  if(!legsOf(cur).length){const h=cur;setTimeout(()=>{if(cur===h&&!legsOf(h).length)routeMain(h,true)},50)}if(shState==='min')sheetTo('mid');
   const p=map.project([cur.lat,cur.lng],Math.max(map.getZoom(),16));p.y+=innerHeight*.2;map.setView(map.unproject(p,Math.max(map.getZoom(),16)));
 }
-function persist(h,quick){
-  h.capNhat=now();h._hay=h._tx=h._tg=null;STATS=null;
+function persist(h,quick,keepTime){
+  if(!keepTime)h.capNhat=now();h._hay=h._tx=h._tg=null;STATS=null;
   clearTimeout(persist.t);
   const go=()=>{saveLocal();enqueue('save',strip(h))};
   quick?go():persist.t=setTimeout(go,700);
@@ -572,7 +643,9 @@ map.on('click',e=>{
   if(p.type==='new')newHouse(e.latlng.lat,e.latlng.lng);
   else if(p.type==='start'){if(cur!==p.h)openHouse(p.h.id);routeFrom(e.latlng,true)}
   else movePos(p.h,e.latlng)});
-function movePos(h,ll){h.lat=+(+ll.lat).toFixed(6);h.lng=+(+ll.lng).toFixed(6);persist(h,true);openHouse(h.id);toast('Đã dời vị trí')}
+function movePos(h,ll){h.lat=+(+ll.lat).toFixed(6);h.lng=+(+ll.lng).toFixed(6);
+  const redo=!legsOf(h).length||h.duongDi.auto; // đường tự tìm → vẽ lại theo vị trí mới; đường đã sửa tay thì giữ
+  if(redo)h.duongDi={};persist(h,true);openHouse(h.id);toast(redo?'Đã dời vị trí — đang vẽ lại mũi tên':'Đã dời vị trí (đường đã sửa tay được giữ nguyên)')}
 
 /* ===== Sự kiện ===== */
 $('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();if(mode==='list')renderList();else drawMarkers();if(q&&shState==='min')sheetTo('mid')});
@@ -586,7 +659,7 @@ $('sb').addEventListener('click',e=>{
   const h=cur;if(!h)return;
   const st=e.target.closest('[data-st]');if(st){h.trangThai=st.dataset.st;persist(h,true);renderForm();toast('Đã đổi: '+ST[h.trangThai].t);return}
   const lg=e.target.closest('[data-leg]');if(lg){setLegColor(+lg.dataset.leg);return}
-  if(e.target.id==='rMe'){withMe(m=>routeFrom(m,true));return}
+  if(e.target.id==='rMe'){routeMain(h);return}
   if(e.target.id==='rFrom'){placing={type:'start',h};$('bnTxt').textContent='Chạm vào điểm bắt đầu: đầu hẻm, đường lớn, chỗ hẹn khách…';$('banner').classList.add('on');sheetTo('min');return}
   if(e.target.id==='rDraw'){startDraw();return}
   if(e.target.id==='rSave'){saveTmp();persist(h,true);refreshRoute();refreshAnl();toast('Đã lưu đường dẫn khách');return}
@@ -620,7 +693,7 @@ $('dYes').onclick=()=>{$('mDel').classList.remove('on');const id=cur.id;houses=h
 }
 
 /* ===== Cài đặt, xuất / nhập ===== */
-$('bSet').onclick=()=>{$('cUrl').value=cfg.url;$('cKey').value=cfg.key;$('setInfo').textContent=`${houses.length} căn · ${GAS?'đang chạy trên Google':cfg.url?'đã kết nối Google Sheet':'chỉ lưu trong máy này'}${queue.length?` · ${queue.length} thay đổi chờ gửi`:''}`;showLast();$('mSet').classList.add('on')};
+$('bSet').onclick=()=>{$('cUrl').value=cfg.url;$('cKey').value=cfg.key;$('setInfo').textContent=`${houses.length} căn · ${GAS?'đang chạy trên Google':cfg.url?'đã kết nối Google Sheet':'chỉ lưu trong máy này'}${queue.length?` · ${queue.length} thay đổi chờ gửi`:''}`;showLast();renderKv();$('mSet').classList.add('on')};
 $('cClose').onclick=()=>$('mSet').classList.remove('on');
 $('cSave').onclick=async()=>{
   cfg={url:$('cUrl').value.trim(),key:$('cKey').value.trim()};ls.set(K.cfg,cfg);
@@ -652,26 +725,31 @@ function dtkRun(APP){
   if(!w){alert('Chrome chặn cửa sổ mới — cho phép cửa sổ bật lên cho daitheky rồi bấm lại.');return}
   const box=document.createElement('div');box.style.cssText='position:fixed;z-index:2147483647;left:50%;top:16px;transform:translateX(-50%);background:#15171a;color:#fff;padding:12px 18px;border-radius:12px;font:15px sans-serif;box-shadow:0 4px 20px rgba(0,0,0,.4);max-width:90vw';document.body.appendChild(box);
   const say=t=>box.textContent='Nhà Q7: '+t,sleep=ms=>new Promise(r=>setTimeout(r,ms));
-  let ready=false;addEventListener('message',e=>{if(e.origin!==AO||!e.data)return;if(e.data.nhaq7==='ready')ready=true;if(e.data.nhaq7==='done'){say('Xong — '+e.data.msg);setTimeout(()=>box.remove(),10000)}});
+  let ready=false,AR=null;addEventListener('message',e=>{if(e.origin!==AO||!e.data)return;if(e.data.nhaq7==='ready'){ready=true;AR=e.data.areas||null}if(e.data.nhaq7==='done'){say('Xong — '+e.data.msg);setTimeout(()=>box.remove(),10000)}});
   (async()=>{try{
     const P=XMLHttpRequest.prototype;
     if(!P.__nq){const o=P.open,h=P.setRequestHeader;P.open=function(m,u){this.__nqu=String(u);return o.apply(this,arguments)};P.setRequestHeader=function(k,v){if(/bi-kip-tong\/search/.test(this.__nqu||''))(window.__nqh=window.__nqh||{})[k]=v;return h.apply(this,arguments)};P.__nq=1}
     const ok=()=>window.__nqh&&window.__nqh.Authorization;
     if(!ok()){say('đang lấy quyền truy cập…');const u=new URL(location.href);u.searchParams.set('offset',u.searchParams.get('offset')==='10'?'0':'10');history.pushState({},'',u.href);dispatchEvent(new PopStateEvent('popstate',{state:{}}));for(let i=0;i<40&&!ok();i++)await sleep(250)}
     if(!ok())throw new Error('hãy mở trang danh sách "Bí kíp tổng" rồi bấm lại');
-    const H=window.__nqh,all={};let total=1e9;
+    say('đang chờ app mở…');for(let i=0;i<160&&!ready;i++)await sleep(250);
+    if(!ready||w.closed)throw new Error('không mở được app Nhà Q7');
+    const areas=AR&&AR.length?AR:[{d:'778',w:[],n:'Quận 7'}]; // khu vực chọn trong ⚙ của app
+    const H=window.__nqh,all={},done=[];
     const post=b=>new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('POST','https://api-dtk.thangbk.com/bi-kip-tong/search');for(const k in H)x.setRequestHeader(k,H[k]);x.onload=()=>{try{res(JSON.parse(x.responseText).detail)}catch(e){rej(new Error('không đọc được dữ liệu (hết phiên đăng nhập?)'))}};x.onerror=()=>rej(new Error('lỗi mạng'));x.send(JSON.stringify(b))});
-    for(let off=0;off<total&&off<6000;off+=100){
-      say(`đang tải tin Quận 7… ${Object.keys(all).length}/${total<1e9?total:'?'}`);
-      const d=await post({size:100,offset:off,keyword:'',content:'',sorts:{published:'desc'},location:{province:'79',district:['778'],ward:[]},area:{from:0,to:0},price:{from:0,to:10000000},segment:null,attribute:[],serial:'',zone_group:null,owner:null,approval_house_label:null});
-      total=d.total;
-      for(const x of d.data){const l=x.location||{},a=x.additional||{};all[x.id]={id:x.id,title:x.title||'',num:l.number||'',street:l.street||l.address||'',ward:String(l.ward||''),price:(x.price||{}).absolute||0,area:x.area||0,front:a.front||0,floor:a.floor||0,attr:x.attribute||[],pub:x.published||0,desc:String(x.description||'').slice(0,800)}}
+    for(const A of areas){let total=1e9,got=0;
+      for(let off=0;off<total&&off<6000;off+=100){
+        say(`đang tải tin ${A.n}… ${got}/${total<1e9?total:'?'}`);
+        const d=await post({size:100,offset:off,keyword:'',content:'',sorts:{published:'desc'},location:{province:'79',district:[A.d],ward:A.w||[]},area:{from:0,to:0},price:{from:0,to:10000000},segment:null,attribute:[],serial:'',zone_group:null,owner:null,approval_house_label:null});
+        total=d.total;if(!d.data.length)break;
+        for(const x of d.data){const l=x.location||{},a=x.additional||{};got++;all[x.id]={id:x.id,title:x.title||'',num:l.number||'',street:l.street||l.address||'',dist:String(l.district||A.d),ward:String(l.ward||''),price:(x.price||{}).absolute||0,area:x.area||0,front:a.front||0,floor:a.floor||0,attr:x.attribute||[],pub:x.published||0,desc:String(x.description||'').slice(0,800)}}
+      }
+      done.push({d:A.d,w:A.w||[],n:A.n,full:got>=total,total});
     }
     const items=Object.values(all);
-    say(`đã tải ${items.length} tin, đang gửi sang app…`);
-    for(let i=0;i<120&&!ready;i++)await sleep(250);
-    if(!ready||w.closed)throw new Error('không mở được app Nhà Q7');
-    w.postMessage({nhaq7:'data',items,total,full:items.length>=total},AO);
+    say(`đã tải ${items.length} tin (${done.map(a=>a.n).join(', ')}), đang gửi sang app…`);
+    if(w.closed)throw new Error('cửa sổ app đã bị đóng');
+    w.postMessage({nhaq7:'data',items,total:items.length,areas:done,full:done.every(a=>a.full)},AO);
   }catch(e){say('Lỗi: '+e.message)}})();
 }
 const appUrl=location.href.split('#')[0].split('?')[0];
@@ -682,22 +760,41 @@ const showLast=()=>{const l=ls.get('nhaQ7_dtk_last',null);$('dtkLast').textConte
 const WARD={27466:'Tân Thuận Đông',27469:'Tân Thuận Tây',27472:'Tân Kiểng',27475:'Tân Hưng',27478:'Bình Thuận',27481:'Tân Quy',27484:'Phú Thuận',27487:'Tân Phú',27490:'Tân Phong',27493:'Phú Mỹ'};
 const NEWW={'Bình Thuận':'Tân Thuận','Tân Thuận Đông':'Tân Thuận','Tân Thuận Tây':'Tân Thuận','Phú Thuận':'Phú Thuận','Tân Phú':'Tân Mỹ','Tân Phong':'Tân Hưng','Tân Quy':'Tân Hưng','Tân Kiểng':'Tân Hưng','Tân Hưng':'Tân Hưng'};
 const WC={'Tân Thuận Đông':[10.7575,106.7370],'Tân Thuận Tây':[10.7525,106.7215],'Tân Kiểng':[10.7490,106.7105],'Tân Hưng':[10.7455,106.6985],'Bình Thuận':[10.7405,106.7245],'Tân Quy':[10.7415,106.7120],'Phú Thuận':[10.7290,106.7395],'Tân Phú':[10.7300,106.7200],'Tân Phong':[10.7300,106.7060],'Phú Mỹ':[10.7135,106.7375],'':[10.7335,106.7175]};
+/* Khu vực ngoài Quận 7 (mã quận/huyện, phường/xã theo daitheky) */
+const DIST={'778':'Quận 7','786':'Nhà Bè','773':'Quận 4','776':'Quận 8','785':'Bình Chánh','787':'Cần Giờ'};
+const DADDR={'786':'H. Nhà Bè','785':'H. Bình Chánh','787':'H. Cần Giờ'};
+const DC={'786':[10.6900,106.7250],'773':[10.7590,106.7040],'776':[10.7240,106.6300],'785':[10.6900,106.6000],'787':[10.5000,106.8800]};
+const WARD2={27643:['Thị trấn Nhà Bè',10.6960,106.7390],27646:['Phước Kiển',10.7130,106.7050],27649:['Phước Lộc',10.6930,106.6870],27652:['Nhơn Đức',10.6680,106.7010],27655:['Phú Xuân',10.6800,106.7540],27658:['Long Thới',10.6560,106.7280],27661:['Hiệp Phước',10.6250,106.7520]};
+const KV=[['778','','Quận 7 (cả quận)'],['786','27655','Nhà Bè – Phú Xuân'],['786','27643','Nhà Bè – Thị trấn Nhà Bè'],['786','27646','Nhà Bè – Phước Kiển'],['786','27649','Nhà Bè – Phước Lộc'],['786','27652','Nhà Bè – Nhơn Đức'],['786','27658','Nhà Bè – Long Thới'],['786','27661','Nhà Bè – Hiệp Phước'],['786','','Nhà Bè (cả huyện)'],['773','','Quận 4'],['776','','Quận 8'],['785','','Bình Chánh'],['787','','Cần Giờ']];
+let kvSel=ls.get('nhaQ7_kv',['778','786:27655']);
+function kvAreas(){const g={};for(const k of kvSel){const[d,w]=k.split(':');const a=g[d]||(g[d]={d,w:[],all:false});if(w)a.w.push(w);else a.all=true}
+  return Object.values(g).map(a=>{const w=a.all?[]:a.w;return{d:a.d,w,n:(DIST[a.d]||a.d)+(w.length?' – '+w.map(x=>(WARD2[x]||[x])[0]).join(', '):'')}})}
+function renderKv(){$('kvBox').innerHTML=KV.map(([d,w,t])=>{const k=w?d+':'+w:d;return `<label class="ck"><input type="checkbox" data-kv="${k}"${kvSel.includes(k)?' checked':''}> ${esc(t)}</label>`}).join('')}
+$('kvBox').addEventListener('change',e=>{const k=e.target.dataset.kv;if(!k)return;kvSel=kvSel.filter(x=>x!==k);if(e.target.checked)kvSel.push(k);
+  if(!kvSel.length){kvSel=['778'];renderKv()}ls.set('nhaQ7_kv',kvSel);toast('Lần cập nhật sau sẽ lấy: '+kvAreas().map(a=>a.n).join(' · '))});
+// căn thuộc quận/huyện nào, phường/xã nào (đọc từ địa chỉ)
+const distOf=h=>{const a=String(h.diaChi||'');for(const d in DIST)if(d!=='778'&&(a.includes(DADDR[d]||DIST[d])))return d;return '778'};
+const wardOf=h=>{const a=String(h.diaChi||'');for(const w in WARD2)if(a.includes(WARD2[w][0]))return w;return ''};
 const fmtTs=s=>{if(!s)return '';const d=new Date(s*1000),p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`};
 function houseFromDtk(x){
-  const old=WARD[x.ward]||'';const t=(x.title+' '+x.desc).toLowerCase();
-  const nw=old==='Phú Mỹ'?(t.includes('tân mỹ')?'Tân Mỹ':t.includes('phú thuận')?'Phú Thuận':'Phú Thuận / Tân Mỹ'):(NEWW[old]||'');
+  const dist=String(x.dist||'778'),q7=dist==='778',W2=WARD2[x.ward];
+  const old=q7?WARD[x.ward]||'':'';const t=(x.title+' '+x.desc).toLowerCase();
+  const nw=!q7?(W2?W2[0]+' ('+(DIST[dist]||dist)+')':(DIST[dist]||'')):old==='Phú Mỹ'?(t.includes('tân mỹ')?'Tân Mỹ':t.includes('phú thuận')?'Phú Thuận':'Phú Thuận / Tân Mỹ'):(NEWW[old]||'');
   let ll=null;const g=(x.desc.match(/@(10\.\d{3,}),(106\.\d{3,})/)||x.desc.match(/[?&](?:q|query|ll)=(10\.\d{3,}),\s*(106\.\d{3,})/));if(g)ll=[+g[1],+g[2]];
-  if(!ll){let s=0;for(const c of x.id)s=(s*31+c.charCodeAt(0))>>>0;const c=WC[old]||WC[''];const r=150/111320*((s%1000)/1000),a=((s>>10)%360)*Math.PI/180;ll=[c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)/Math.cos(c[0]*Math.PI/180)]}
+  if(!ll){let s=0;for(const c of x.id)s=(s*31+c.charCodeAt(0))>>>0;const c=q7?WC[old]||WC['']:W2?[W2[1],W2[2]]:DC[dist]||WC[''];const r=(q7||W2?150:600)/111320*((s%1000)/1000),a=((s>>10)%360)*Math.PI/180;ll=[c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)/Math.cos(c[0]*Math.PI/180)]}
   const tm=x.title.match(/(?<![\d.])(\d+(?:[.,]\d+)?)\s+(đất|c4|\d{1,2})\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s*t[ỷỉy]/i);
   let fr=tm&&num(tm[3])>=1.5&&num(tm[3])<=40?String(num(tm[3])):'',fl=tm?(/đất/i.test(tm[2])?'0':/c4/i.test(tm[2])?'1':tm[2]):'';
   if(!fr&&x.front>1)fr=String(x.front);if(!fl&&x.floor>1)fl=String(x.floor);
-  const street=String(x.street).replace(/^\s*mặt phố\s*[-+]?\s*/i,'').trim(),num0=/^(nan|none)$/i.test(x.num)?'':x.num,ten=`${num0} ${street}`.trim();
-  return norm({id:'dtk_'+x.id,ten,diaChi:ten+(nw?`, P. ${nw}`:'')+(old?` (cũ: ${old}, Quận 7)`:', Quận 7 cũ'),phuong:nw,lat:+ll[0].toFixed(6),lng:+ll[1].toFixed(6),trangThai:'moi',
+  const street=String(x.street).replace(/^\s*mặt phố\s*[-+]?\s*/i,'').trim(),num0=/^(nan|none)$/i.test(x.num)||street.startsWith(x.num+' ')?'':x.num,ten=`${num0} ${street}`.trim();
+  const diaChi=q7?ten+(nw?`, P. ${nw}`:'')+(old?` (cũ: ${old}, Quận 7)`:', Quận 7 cũ'):ten+(W2?', '+W2[0]:'')+', '+(DADDR[dist]||DIST[dist]||'mã '+dist);
+  return norm({id:'dtk_'+x.id,ten,diaChi,phuong:nw,lat:+ll[0].toFixed(6),lng:+ll[1].toFixed(6),trangThai:'moi',
     gia:money(x.price),dienTich:x.area?String(x.area):'',ngang:fr,soTang:fl,
     moTa:['📍 '+(g?'Vị trí lấy từ link Google Maps của tin':'Vị trí RẤT GẦN ĐÚNG (giữa phường) — cần kéo chấm lại'),(x.attr||[]).join(' · '),'Tin gốc: '+x.title,x.desc.trim(),'Daitheky: https://tuan123.daitheky.net/bi-kip/bi-kip-cong-ty/'+x.id,'Ngày đăng daitheky: '+fmtTs(x.pub)].filter(Boolean).join('\n'),
     ghiChu:[],lichSuGia:[],khaoSat:{},capNhat:fmtTs(x.pub)});
 }
-function mergeDtk(items,full){
+function mergeDtk(items,full,areas){
+  areas=Array.isArray(areas)&&areas.length?areas:[{d:'778',w:[],full}]; // bản dấu trang cũ: chỉ Quận 7
+  const fa=areas.filter(a=>a.full),inFull=h=>{const d=distOf(h);return fa.some(a=>a.d===d&&(!(a.w||[]).length||a.w.includes(wardOf(h))))};
   const t=now(),by={};houses.forEach(h=>by[h.id]=h);const seen=new Set(),r={down:[],up:[],add:[],gone:[],back:[]},ch=new Set();
   for(const x of items){
     const id='dtk_'+x.id;seen.add(id);const h=by[id];
@@ -717,7 +814,8 @@ function mergeDtk(items,full){
       r.back.push(h);ch.add(h)}
   }
   // tin không còn trên daitheky = đã bán / dừng bán → tự chuyển sang màu tím (giữ nguyên ghi chú)
-  if(full)for(const h of houses)if(h.id.startsWith('dtk_')&&!seen.has(h.id)&&!h.goDtk){
+  // chỉ xét căn thuộc khu vực vừa tải ĐỦ (căn khu vực khác không bị đụng tới)
+  if(fa.length)for(const h of houses)if(h.id.startsWith('dtk_')&&!seen.has(h.id)&&!h.goDtk&&inFull(h)){
     h.goDtk=t+'|'+h.trangThai;
     if(h.trangThai!=='ban'){h.trangThai='ban';h.ghiChu.push({t,n:'🟣 Tin đã gỡ khỏi daitheky → app tự chuyển sang Đã bán / Dừng bán'})}
     r.gone.push(h);ch.add(h)}
@@ -726,8 +824,8 @@ function mergeDtk(items,full){
   if(online()){if(ch.size>25){queue=[];enqueue('bulk',houses.map(strip))}else ch.forEach(h=>enqueue('save',strip(h)))}
   return r;
 }
-function showReport(r,total){
-  const msg=`${total} tin · ${r.down.length} giảm giá · ${r.up.length} tăng giá · ${r.add.length} tin mới · ${r.gone.length} đã bán/dừng bán`;
+function showReport(r,total,kv){
+  const msg=`${total} tin${kv?' '+kv:''} ·${r.down.length} giảm giá · ${r.up.length} tăng giá · ${r.add.length} tin mới · ${r.gone.length} đã bán/dừng bán`;
   ls.set('nhaQ7_dtk_last',{t:now(),msg});
   const it=(h,ex)=>`<button class="item" data-rep="${esc(h.id)}"><i style="background:${ST[h.trangThai].c}"></i><span class="t"><b>${esc(title(h))}</b><small>${esc(h.gia)}${ex||''}</small></span></button>`;
   const sec=(lab,l,f)=>l.length?`<label>${lab} (${l.length})</label>`+l.slice(0,60).map(f).join(''):'';
@@ -747,10 +845,39 @@ addEventListener('message',async e=>{
   if(!/^https:\/\/[a-z0-9-]+\.daitheky\.net$/.test(e.origin)||!e.data||e.data.nhaq7!=='data'||!Array.isArray(e.data.items))return;
   await boot;toast('Đang cập nhật giá từ daitheky…');
   if(online()){try{await flush();const l=await remote('list');if(l.length){houses=l.map(norm);saveLocal()}}catch(err){}}
-  const r=mergeDtk(e.data.items,!!e.data.full);const msg=showReport(r,e.data.total);
+  const A=Array.isArray(e.data.areas)?e.data.areas:null;
+  const r=mergeDtk(e.data.items,!!e.data.full,A);const msg=showReport(r,e.data.total,A?'('+A.map(a=>a.n+(a.full?'':' — chưa tải đủ')).join(', ')+')':'');
   try{e.source.postMessage({nhaq7:'done',msg},e.origin)}catch(err){}
+  setTimeout(()=>geoFix(150),1500);
 });
-if(location.hash==='#dtk'&&window.opener)boot.then(()=>{try{opener.postMessage({nhaq7:'ready'},'*')}catch(e){}});
+if(location.hash==='#dtk'&&window.opener)boot.then(()=>{try{opener.postMessage({nhaq7:'ready',areas:kvAreas()},'*')}catch(e){}});
+
+/* Dò vị trí theo tên đường cho tin mới chưa có link Google Maps (OpenStreetMap, 1 lượt/giây) */
+let geoBusy=false;
+async function geoFix(max){
+  if(geoBusy)return;geoBusy=true;const MK='RẤT GẦN ĐÚNG (giữa phường)';let n=0,sent=0;const done=[],cache={};
+  const save10=()=>{const b=done.slice(sent);sent=done.length;if(!b.length)return;if(online())b.forEach(h=>enqueue('save',strip(h)));else saveLocal()};
+  try{for(const h of houses){
+    if(n>=max)break;if(!String(h.moTa||'').includes(MK))continue;
+    const st=streetOf(h),d=distOf(h),W=WARD2[wardOf(h)];let ll=null;
+    if(st){const key=st+'|'+d;
+      if(!(key in cache)){n++;await new Promise(r=>setTimeout(r,1100));
+        const c=W?[W[1],W[2]]:d==='778'?WC['']:DC[d]||WC[''],dd=d==='778'||W?.035:.08;
+        const u=`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=vn&bounded=1&viewbox=${c[1]-dd},${c[0]+dd},${c[1]+dd},${c[0]-dd}&q=`+encodeURIComponent(st+', '+(DIST[d]||'')+', Hồ Chí Minh');
+        try{const j=await fetch(u).then(r=>r.json());cache[key]=j[0]?[+j[0].lat,+j[0].lon]:null}catch(e){cache[key]=undefined}}
+      ll=cache[key]}
+    if(ll===undefined)continue; // lỗi mạng → để lần sau
+    if(ll){let s=0;for(const c of h.id)s=(s*31+c.charCodeAt(0))>>>0;const r=60/111320*((s%1000)/1000),a=((s>>10)%360)*Math.PI/180;
+      h.lat=+(ll[0]+r*Math.cos(a)).toFixed(6);h.lng=+(ll[1]+r*Math.sin(a)/Math.cos(ll[0]*Math.PI/180)).toFixed(6);
+      h.moTa=h.moTa.replace('📍 Vị trí '+MK+' — cần kéo chấm lại','📍 Vị trí theo tên đường '+st+' (gần đúng) — khi khảo sát nhớ kéo chấm lại')}
+    else h.moTa=h.moTa.replace(MK,'RẤT GẦN ĐÚNG (giữa phường, không dò được tên đường)');
+    h._hay=h._tx=null;done.push(h);if(done.length%10===0)save10()} // gửi dần từng 10 căn, lỡ đóng app giữa chừng không mất
+  }finally{geoBusy=false}
+  if(!done.length)return;
+  save10();
+  drawChips();mode==='list'?renderList():renderForm();toast(`Đã dò vị trí theo tên đường cho ${done.length} căn`);
+}
+boot.then(()=>setTimeout(()=>geoFix(40),8000));
 
 /* ===== Khởi động ===== */
 (async()=>{
@@ -767,6 +894,7 @@ if(location.hash==='#dtk'&&window.opener)boot.then(()=>{try{opener.postMessage({
   bootDone();
 })();
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!GAS)navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(/[?&]dbg\b/.test(location.search))window.__q7={get houses(){return houses},isHem,startPoint,tagsOf,legsOf,routeMain,kvAreas,distOf,wardOf,houseFromDtk,mergeDtk,geoFix};
 }
 </script>
 </body>
