@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15171a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nhà Q7">
+<title>Nhà Q7</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#15171a;--mute:#5d636b;--line:#e3e5e8;--soft:#f3f4f6;--blue:#2563eb;--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;font:15px/1.45 "Be Vietnam Pro",system-ui,sans-serif;color:var(--ink);overflow:hidden;overscroll-behavior:none}
+#map{position:fixed;inset:0;z-index:1;background:#e8eaed}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.top{position:fixed;z-index:500;left:8px;right:8px;top:calc(8px + var(--st));display:grid;gap:7px}
+.sbox{display:flex;align-items:center;background:#fff;border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.2);height:48px;padding:0 6px 0 14px}
+.sbox input{flex:1;border:0;outline:0;font-size:16px;background:none}
+.sbox .ib{width:40px;height:40px;border-radius:10px;font-size:20px}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;height:34px;padding:0 12px;border-radius:99px;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.18);display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;white-space:nowrap}
+.chip i{width:11px;height:11px;border-radius:50%}
+.chip.off{opacity:.45;text-decoration:line-through}
+.fabs{position:fixed;z-index:500;right:10px;bottom:calc(var(--sheet,96px) + 14px + var(--sb));display:grid;gap:10px;transition:bottom .2s}
+.fab{width:54px;height:54px;border-radius:50%;background:#fff;box-shadow:0 3px 12px rgba(0,0,0,.25);font-size:22px;display:grid;place-items:center}
+.fab.on{background:var(--blue);color:#fff}
+.fab.pri{background:var(--ink);color:#fff;font-size:28px}
+.fab svg{width:24px;height:24px}
+.sheet{position:fixed;z-index:600;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.18);display:flex;flex-direction:column;height:var(--sheet,96px);transition:height .2s;padding-bottom:var(--sb)}
+.grab{padding:8px 0 4px;display:grid;place-items:center;touch-action:none}
+.grab span{width:44px;height:5px;border-radius:3px;background:#cfd3d8}
+.sh{display:flex;align-items:center;gap:8px;padding:2px 14px 8px}
+.sh h2{margin:0;font-size:17px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tabs{display:flex;gap:4px;background:var(--soft);border-radius:10px;padding:3px}
+.tabs button{height:32px;padding:0 10px;border-radius:8px;font-size:13px;font-weight:600;color:var(--mute)}
+.tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.x{width:40px;height:40px;border-radius:10px;font-size:24px;line-height:1}
+.sb{overflow-y:auto;flex:1;padding:0 14px 16px;-webkit-overflow-scrolling:touch}
+.item{display:flex;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line);width:100%;text-align:left;align-items:flex-start}
+.item:active{background:var(--soft)}
+.item i{flex:none;width:12px;height:12px;border-radius:50%;margin-top:5px}
+.item .t{flex:1}
+.item small{color:var(--mute);display:block}
+.item .d{flex:none;font-size:13px;font-weight:700;color:var(--blue);white-space:nowrap}
+.empty{color:var(--mute);padding:20px 4px;text-align:center}
+label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px;font-weight:500}
+.in{width:100%;border:1px solid #cfd3d8;border-radius:10px;padding:11px 12px;font-size:16px;background:#fff}
+.in:focus{outline:2px solid var(--blue);border-color:transparent}
+.r2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.st button{border:2px solid;border-radius:12px;padding:8px 4px;font-size:13px;font-weight:700;min-height:50px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn{height:46px;padding:0 14px;border-radius:12px;font-weight:600;background:var(--soft);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.pri{background:var(--ink);color:#fff}
+.btn.blue{background:var(--blue);color:#fff}
+.btn.red{color:#b91c1c}
+.btn.w{flex:1}
+a.btn{text-decoration:none;color:inherit}
+.meta{font-size:13px;color:var(--mute);margin-top:6px}
+.note{background:#fffbea;border:1px solid #f3e3a1;border-radius:10px;padding:9px 34px 9px 11px;margin-top:8px;position:relative;white-space:pre-wrap}
+.note time{display:block;font-size:12px;color:#8a7424}
+.note .del{position:absolute;top:4px;right:2px;width:34px;height:34px;color:#8a7424;font-size:18px}
+.banner{position:fixed;z-index:650;left:10px;right:10px;top:calc(110px + var(--st));background:var(--ink);color:#fff;border-radius:14px;padding:12px 14px;display:none;gap:8px;align-items:center;flex-wrap:wrap}
+.banner.on{display:flex}
+.banner span{flex:1 1 180px}
+.banner .btn{height:40px;background:#33373d;color:#fff}
+.modal{position:fixed;inset:0;z-index:800;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center}
+.modal.on{display:flex}
+.mc{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:18px 16px calc(18px + var(--sb));max-height:90vh;overflow:auto}
+.mc h3{margin:0 0 4px}
+.toast{position:fixed;z-index:900;left:50%;top:calc(64px + var(--st));transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:99px;font-size:14px;display:none;max-width:90vw;text-align:center}
+.sync{font-size:12px;color:var(--mute);padding:0 14px 6px}
+.me{width:18px;height:18px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 2px rgba(37,99,235,.35),0 1px 4px rgba(0,0,0,.4)}
+.leaflet-control-attribution{font-size:9px}
+.card{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:12px;background:#fafbfc}
+.card .big{font-size:18px;font-weight:700}
+.card .row{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:5px 0;border-top:1px dashed var(--line)}
+.card .row:first-of-type{border-top:0}
+.card .row span:first-child{color:var(--mute)}
+.card .row b{white-space:nowrap}
+.lo{color:#15803d}.hi{color:#b91c1c}
+.verdict{margin-top:8px;padding:9px 11px;border-radius:10px;background:#eef2ff;font-size:14px}
+.verdict.warn{background:#fff4e5}
+.hist{font-size:13px;margin-top:6px;color:var(--mute)}
+.tgs{display:flex;flex-wrap:wrap;gap:6px}
+.tg{border:1.5px solid #cfd3d8;border-radius:99px;padding:7px 11px;font-size:13px;background:#fff;text-align:left}
+.tg em{font-style:normal;font-size:11px;opacity:.75}
+.tg.on.p{background:#dcfce7;border-color:#16a34a;color:#14532d;font-weight:600}
+.tg.on.m{background:#fee2e2;border-color:#dc2626;color:#7f1d1d;font-weight:600}
+.tg.on.i{background:#fef3c7;border-color:#d97706;color:#78350f;font-weight:600}
+.bdg{display:inline-block;font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:1px}
+.bdg.dn{background:#fee2e2;color:#b91c1c}
+.gone{background:#f3f4f6;border-radius:10px;padding:8px 11px;margin-top:10px;font-size:13px}
+#bmk{border:2px dashed #2563eb;color:#2563eb;background:#eff6ff}
+.rep{font-size:14px}.rep .item{border-bottom:1px solid var(--line)}
+@media(min-width:760px){.sheet{left:auto;right:10px;bottom:10px;width:400px;border-radius:18px;height:calc(100% - 140px)!important}.fabs{right:420px;bottom:20px!important}.grab{display:none}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+
+<div class="top">
+  <div class="sbox"><input id="q" type="search" placeholder="Tìm nhà, đường, ghi chú…" aria-label="Tìm nhà"><button class="ib" id="bSet" aria-label="Cài đặt">⚙</button></div>
+  <div class="chips" id="chips"></div>
+</div>
+
+<div class="fabs">
+  <button class="fab" id="bLoc" aria-label="Vị trí của tôi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+  <button class="fab pri" id="bAdd" aria-label="Thêm nhà">＋</button>
+</div>
+
+<section class="sheet" id="sheet">
+  <div class="grab" id="grab"><span></span></div>
+  <div class="sh" id="sh"></div>
+  <div class="sync" id="sync"></div>
+  <div class="sb" id="sb"></div>
+</section>
+
+<div class="banner" id="banner"><span id="bnTxt">Chạm vào bản đồ để đặt vị trí</span><button class="btn" id="bnMe">Vị trí của tôi</button><button class="btn" id="bnX">Huỷ</button></div>
+
+<div class="modal" id="mSet"><div class="mc">
+  <h3>Cài đặt</h3>
+  <div class="meta" id="setInfo"></div>
+  <label for="cUrl">Link Google Sheet (URL ứng dụng web Apps Script)</label>
+  <input class="in" id="cUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+  <label for="cKey">Mã bí mật (KEY trong Code.gs)</label>
+  <input class="in" id="cKey" autocomplete="off">
+  <div class="acts"><button class="btn blue w" id="cSave">Lưu &amp; đồng bộ</button></div>
+  <label>Dữ liệu</label>
+  <div class="acts"><button class="btn w" id="xCsv">Xuất Excel</button><button class="btn w" id="xJson">Sao lưu</button><button class="btn w" id="xImp">Nhập file</button></div>
+  <input type="file" id="fImp" accept=".json,.csv" hidden>
+  <label>Cập nhật giá từ daitheky</label>
+  <div class="meta">Trên <b>máy tính</b>: kéo nút xanh dưới đây lên <b>thanh dấu trang</b> của Chrome (một lần). Khi muốn cập nhật: mở daitheky → trang <b>Bí kíp tổng</b> (đã đăng nhập) → bấm dấu trang <b>Cập nhật Nhà Q7</b>. App tự tải toàn bộ tin Quận 7, căn nào đổi giá thì ghi giá mới + lịch sử giá, tin mới thì thêm vào bản đồ.</div>
+  <div class="acts"><a class="btn w" id="bmk" href="#">⇪ Cập nhật Nhà Q7</a></div>
+  <div class="meta" id="dtkLast"></div>
+  <div class="acts"><button class="btn pri w" id="cClose">Đóng</button></div>
+</div></div>
+
+<div class="modal" id="mRep"><div class="mc rep">
+  <h3>Kết quả cập nhật daitheky</h3>
+  <div id="repBody"></div>
+  <div class="acts"><button class="btn pri w" id="repClose">Đóng</button></div>
+</div></div>
+
+<div class="modal" id="mDel"><div class="mc">
+  <h3>Xoá căn nhà này?</h3><div class="meta">Toàn bộ thông tin và ghi chú sẽ bị xoá.</div>
+  <div class="acts"><button class="btn w" id="dNo">Giữ lại</button><button class="btn pri w" style="background:#b91c1c" id="dYes">Xoá</button></div>
+</div></div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const ST={moi:{t:'Chưa đăng',c:'#16a34a'},dang:{t:'Đã đăng',c:'#dc2626'},ban:{t:'Đã bán / Dừng bán',c:'#7c3aed'}};
+const COLS=['id','ten','diaChi','phuong','lat','lng','trangThai','gia','dienTich','ngang','soTang','thueThang','giaM2','soSanh','diemManh','diemYeu','chuNha','sdt','moTa','ghiChu','lichSuGia','khaoSat','goDtk','capNhat'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const now=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`};
+const sk=s=>{const m=String(s||'').match(/(\d\d)\/(\d\d)\/(\d{4}) (\d\d):(\d\d)/);return m?m[3]+m[2]+m[1]+m[4]+m[5]:''};
+const toast=t=>{const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2800)};
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const stKey=s=>{s=String(s||'').toLowerCase();return ST[s]?s:/chưa|chua/.test(s)?'moi':/bán|dừng|ban|dung/.test(s)?'ban':/đăng|dang/.test(s)?'dang':'moi'};
+const pj=(v,d)=>{if(v&&typeof v==='object')return v;try{const x=JSON.parse(v);return x&&typeof x==='object'?x:d}catch(e){return d}};
+const norm=h=>({...h,lat:+h.lat,lng:+h.lng,trangThai:stKey(h.trangThai),ghiChu:Array.isArray(h.ghiChu)?h.ghiChu:pj(h.ghiChu,[]),lichSuGia:Array.isArray(h.lichSuGia)?h.lichSuGia:pj(h.lichSuGia,[]),khaoSat:pj(h.khaoSat,{})||{}});
+
+/* ===== Giá, giá/m², phân tích ===== */
+const num=x=>{x=String(x??'').trim();if(/^\d{1,3}(\.\d{3})+$/.test(x))x=x.replace(/\./g,'');const v=parseFloat(x.replace(',','.'));return isFinite(v)?v:0};
+const NW='(?![a-zà-ỹđ])';
+function giaTr(s){ // → triệu đồng
+  s=String(s||'').toLowerCase();if(!s.trim())return 0;
+  let m=s.match(new RegExp('(\\d+(?:[.,]\\d+)?)\\s*(?:tỷ|tỉ|ty|ti)'+NW+'\\s*(\\d{1,3})?'));
+  if(m){let v=num(m[1])*1000;if(m[2])v+=+m[2]*10**(3-m[2].length);return v}
+  m=s.match(new RegExp('(\\d+(?:[.,]\\d+)*)\\s*(?:triệu|trieu|tr)'+NW));if(m)return num(m[1]);
+  m=s.match(/\d+(?:[.,]\d+)*/);if(!m)return 0;const v=num(m[0]);return v<1000?v*1000:v;
+}
+const money=m=>!m?'':m>=1000?(m/1000).toFixed(2).replace(/\.?0+$/,'').replace('.',',')+' tỷ':Math.round(m)+' triệu';
+const f1=v=>(v>=100?Math.round(v):Math.round(v*10)/10).toString().replace('.',',');
+const fM2=v=>v?f1(v)+' tr/m²':'';
+const pc=x=>(x>0?'+':'')+Math.round(x)+'%';
+const dtOf=h=>num(h.dienTich);
+const txtOf=h=>(h._tx||(h._tx=[h.ten,h.diaChi,h.moTa,...(h.ghiChu||[]).map(n=>n.n)].join(' \n ').toLowerCase().replace(/mặt tiền hẻm|mt hẻm|mặt hẻm/g,'hẻm')));
+const ngangOf=h=>num(h.ngang)||num((txtOf(h).match(/ngang\s*:?\s*(\d+(?:[.,]\d+)?)\s*m/)||[])[1]);
+const thueOf=h=>num(h.thueThang)||num((txtOf(h).match(new RegExp('(?:cho thuê|đang thuê|thu nhập|dòng tiền|hđ thuê|hợp đồng thuê)[^\\n.]{0,30}?(\\d+(?:[.,]\\d+)?)\\s*(?:tr|triệu)'+NW))||[])[1]);
+function gm2(h){const g=giaTr(h.gia),d=dtOf(h);if(!g||!d)return 0;const v=g/d;return v>=5&&v<=1500?v:0}
+/* Điểm mạnh (p) / điểm yếu (m) / khác (i). w = % cộng trừ khi ước giá tham khảo (ước lượng thô, sửa được ở đây) */
+const TAGS={
+  mt:{p:'p',w:25,t:'Mặt tiền đường',re:/mặt tiền|mặt phố|\bmt\b/},
+  goc:{p:'p',w:8,t:'Căn góc / 2 mặt thoáng',re:/căn góc|nhà góc|lô góc|2 mặt tiền|hai mặt tiền|2 mặt hẻm|2 mặt thoáng|2 mt/},
+  oto:{p:'p',w:12,t:'Hẻm xe hơi / ô tô tới nhà',re:/ô tô|oto|xe hơi|xe hoi|hxh|xe tải/},
+  kd:{p:'p',w:10,t:'Kinh doanh được',re:/kinh doanh|buôn bán|\bkd\b|văn phòng|showroom/},
+  dtien:{p:'p',w:5,t:'Đang có dòng tiền (cho thuê)',re:/dòng tiền|đang cho thuê|đang thuê|thu nhập|hđ thuê|hợp đồng thuê|chdv|căn hộ dịch vụ/,auto:h=>num(h.thueThang)>0},
+  rong:{p:'p',w:6,t:'Ngang rộng (≥ 5 m)',auto:h=>ngangOf(h)>=5},
+  noHau:{p:'p',w:3,t:'Nở hậu',re:/nở hậu/},
+  moi:{p:'p',w:5,t:'Nhà mới / nhiều tầng',re:/nhà mới|mới xây|mới tinh|btct|(?:[3-9]|1\d)\s*(?:tầng|lầu)/,auto:h=>num(h.soTang)>=3},
+  khu:{p:'p',w:8,t:'Khu dân cư đẹp, an ninh (PMH, KDC…)',re:/phú mỹ hưng|\bpmh\b|\bkdc\b|khu dân cư (?:cao cấp|văn minh|an ninh|nam long|him lam|tân quy đông)|compound|him lam|kiều đàm|cityland|jamona|tân quy đông|nam long|la casa/},
+  so:{p:'p',w:0,t:'Sổ hồng riêng / hoàn công đủ',re:/sổ hồng riêng|\bshr\b|hoàn công|sổ riêng|sổ đẹp/},
+  loGioi:{p:'m',w:-12,t:'Dính lộ giới / quy hoạch',re:/lộ giới|quy hoạch|lùi xây dựng/},
+  hemNho:{p:'m',w:-15,t:'Hẻm nhỏ / xe máy / ba gác',re:/hẻm xe máy|ba gác|hẻm nhỏ|hẻm [12](?:[.,]\d)?\s?m(?!\d)|\bhxm\b/},
+  hemCut:{p:'m',w:-5,t:'Hẻm sâu / hẻm cụt',re:/hẻm cụt|hẻm sâu|hẻm nhánh|hẻm trong hẻm/},
+  dam:{p:'m',w:-8,t:'Đường / hẻm đâm thẳng vào nhà',re:/đường đâm|hẻm đâm|đâm thẳng|lộ xung/},
+  pt:{p:'m',w:-8,t:'Lỗi phong thủy (chùa, nhà thờ, cột điện…)',re:/phong thủy xấu|đối diện chùa|đối diện nhà thờ|cột điện|trụ điện|trạm điện|trạm biến áp|nghĩa trang|nhà tang lễ|gầm cầu|chân cầu/},
+  topHau:{p:'m',w:-5,t:'Tóp hậu / đất méo',re:/tóp hậu|thóp hậu|đất méo/},
+  hep:{p:'m',w:-8,t:'Ngang hẹp (< 3,5 m)',auto:h=>{const n=ngangOf(h);return n>0&&n<3.5}},
+  phapLy:{p:'m',w:-20,t:'Pháp lý yếu (sổ chung, vi bằng, giấy tay)',re:/sổ chung|vi bằng|giấy tay|chưa có sổ|chưa sổ|đồng sở hữu/},
+  ngap:{p:'m',w:-6,t:'Ngập khi mưa / triều cường',re:/ngập/},
+  nhaCu:{p:'i',w:0,t:'Nhà cũ / nát (chủ yếu giá đất)',re:/nhà cũ|nhà nát|nhà cấp 4|cấp bốn|đất trống/,auto:h=>String(h.soTang)==='0'},
+  gap:{p:'i',w:0,t:'Chủ cần bán gấp / ngộp',re:/bán gấp|cần bán nhanh|kẹt tiền|ngộp|cắt lỗ|thanh lý/},
+};
+const NEG=/(?:^|[^a-zà-ỹđ0-9])(?:không|ko|k|chưa|hết)\s*(?:bị|dính|có|vướng|lo|sợ)?\s*$/;
+// "cách hẻm xe hơi 50m", "gần mặt tiền", "phù hợp cho thuê" → không tính là điểm mạnh của chính căn nhà
+const NEAR=/(?:cách|gần|sát|ra|tới|đến|vài bước|xa|thông|sang|phù hợp|thích hợp|có thể|dễ|tiện|để)\s*(?:ra)?\s*(?:hẻm|đường|hxh)?\s*(?:xe)?\s*$/;
+function hit(tx,re,p){const g=new RegExp(re.source,'g');let m;while((m=g.exec(tx))){const pre=tx.slice(Math.max(0,m.index-24),m.index);if(!NEG.test(pre)&&!(p==='p'&&NEAR.test(pre)))return true;if(!m[0].length)g.lastIndex++}return false}
+function tagsOf(h){
+  if(h._tg)return h._tg;const tx=txtOf(h),r={};
+  for(const k in TAGS){const t=TAGS[k];const auto=!!((t.re&&hit(tx,t.re,t.p))||(t.auto&&t.auto(h)));const o=(h.khaoSat||{})[k];
+    r[k]=o==null?{on:auto,src:auto?'tin':'',auto}:{on:!!o,src:'ks',auto}}
+  return h._tg=r;
+}
+const tagList=(h,p)=>{const T=tagsOf(h);return Object.keys(TAGS).filter(k=>TAGS[k].p===p&&T[k].on)};
+let STATS=null;
+const med=a=>{a=[...a].sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[n>>1]:(a[n/2-1]+a[n/2])/2):0};
+function adjOf(h,noMt){const T=tagsOf(h);let a=0;for(const k in TAGS)if(T[k].on&&!(noMt&&k==='mt'))a+=TAGS[k].w;return Math.max(-40,Math.min(50,a))}
+function stats(){
+  if(STATS)return STATS;const g={},A={};const add=(k,v,a)=>{(g[k]=g[k]||[]).push(v);A[k]=(A[k]||0)+a};
+  for(const h of houses){const v=gm2(h);if(!v)continue;const w=h.phuong||'?',a1=adjOf(h),a0=adjOf(h,1);add('*',v,a1);add(w,v,a1);add(w+'|'+(tagsOf(h).mt.on?1:0),v,a0)}
+  STATS={};for(const k in g)STATS[k]={m:med(g[k]),n:g[k].length,a:A[k]/g[k].length};return STATS;
+}
+function refOf(h){
+  const s=stats(),w=h.phuong||'?',mt=tagsOf(h).mt.on?1:0,k=w+'|'+mt;
+  if(s[k]&&s[k].n>=8)return{...s[k],grp:1,lab:`TB ${mt?'mặt tiền':'nhà hẻm'} P. ${w}`};
+  if(s[w]&&s[w].n>=8)return{...s[w],lab:`TB P. ${w}`};
+  return s['*']?{...s['*'],lab:'TB Quận 7'}:null;
+}
+function dropOf(h){const L=h.lichSuGia||[];if(L.length<2)return 0;const a=giaTr(L[L.length-2].gia),b=giaTr(h.gia);return a&&b&&b<a?(a-b)/a*100:0}
+function analyze(h,full){
+  const v=gm2(h),ref=refOf(h),a={v,ref,d:dtOf(h),g:giaTr(h.gia)};
+  if(!v||!ref)return a;
+  a.diff=(v/ref.m-1)*100;
+  if(!full)return a;
+  const own=adjOf(h,ref.grp);a.adj=((1+own/100)/(1+ref.a/100)-1)*100;a.fairM2=ref.m*(1+a.adj/100);a.fair=a.fairM2*a.d;a.vsFair=(v/a.fairM2-1)*100;
+  const nb=houses.filter(x=>x!==h&&gm2(x)&&map.distance([h.lat,h.lng],[x.lat,x.lng])<=500).map(gm2);
+  if(nb.length>=3)a.near={m:med(nb),n:nb.length};
+  const th=thueOf(h);if(th&&a.g)a.yield=th*12/a.g*100,a.thue=th;
+  const P=tagList(h,'p').filter(k=>TAGS[k].w>0).map(k=>TAGS[k].t+(k==='dtien'&&th?` ${f1(th)} tr/tháng`:'')),M=tagList(h,'m').map(k=>TAGS[k].t),I=tagList(h,'i').map(k=>TAGS[k].t);
+  const x=a.diff,pc=v=>Math.round(Math.abs(v))+'%';
+  if(x>=10)a.verdict=P.length?{c:'',t:`Cao hơn TB ${pc(x)} — được bù bởi điểm mạnh: ${P.join(', ')}.${M.length?` Nhưng lưu ý điểm yếu: ${M.join(', ')} → có cơ sở thương lượng.`:''}`}
+    :{c:'warn',t:`⚠ Cao hơn TB ${pc(x)} mà chưa thấy điểm mạnh nào — hỏi chủ lý do (dòng tiền? kết cấu? vị trí?), nhiều khả năng thương lượng được.`};
+  else if(x<=-10)a.verdict=(M.length||I.length)?{c:'',t:`Thấp hơn TB ${pc(x)} — lý giải bởi: ${[...M,...I].join(', ')}.${P.length?` Điểm cộng vẫn có: ${P.join(', ')}.`:''}`}
+    :{c:'warn',t:`⚠ Rẻ hơn TB ${pc(x)} mà tin không nêu điểm yếu — khi khảo sát kiểm tra kỹ: lộ giới/quy hoạch, đường đâm, phong thủy, hẻm nhỏ/hẻm cụt, ngập, pháp lý. Nếu không có lỗi → căn đáng chú ý.`};
+  if(x>=10&&P.length&&a.vsFair>=15)a.verdict={c:'warn',t:a.verdict.t+` Tuy vậy kể cả tính các điểm mạnh, giá vẫn cao hơn giá tham khảo ${pc(a.vsFair)} → chào giá cao, nên thương lượng.`};
+  if(x>-10&&x<10)a.verdict={c:'',t:`Giá sát mặt bằng khu vực (±10%).${P.length?' Điểm mạnh: '+P.join(', ')+'.':''}${M.length?' Điểm yếu: '+M.join(', ')+'.':''}`};
+  return a;
+}
+const strip=h=>{const o={};COLS.forEach(c=>o[c]=h[c]??'');o.ghiChu=h.ghiChu||[];o.lichSuGia=h.lichSuGia||[];o.khaoSat=h.khaoSat||{};
+  const a=analyze(h);o.giaM2=a.v?fM2(a.v):'';o.soSanh=a.diff!=null?`${pc(a.diff)} so ${a.ref.lab} (${fM2(a.ref.m)})`:'';
+  o.diemManh=tagList(h,'p').map(k=>TAGS[k].t).join('; ');o.diemYeu=[...tagList(h,'m'),...tagList(h,'i')].map(k=>TAGS[k].t).join('; ');return o};
+
+/* ===== Lưu trữ: bản sao trong máy + đồng bộ Google Sheet ===== */
+const GAS=typeof google!=='undefined'&&google.script&&google.script.run;
+const K={data:'nhaQ7_houses_v1',q:'nhaQ7_queue_v1',cfg:'nhaQ7_cfg_v1'};
+let cfg=ls.get(K.cfg,{url:'',key:''});
+let queue=ls.get(K.q,[]);
+const online=()=>GAS||!!cfg.url;
+async function remote(action,payload){
+  if(GAS)return new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[{list:'getHouses',save:'saveHouse',del:'deleteHouse',bulk:'importHouses'}[action]](payload));
+  let r;
+  if(action==='list')r=await fetch(cfg.url+'?api=list&key='+encodeURIComponent(cfg.key));
+  else r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:cfg.key,action,payload})});
+  const j=await r.json();if(!j.ok)throw new Error(j.error||'Lỗi máy chủ');return j.data;
+}
+const saveLocal=()=>ls.set(K.data,houses.map(strip));
+function setSync(t){$('sync').textContent=t}
+async function flush(){
+  if(!online()||flush.busy||!queue.length){if(online()&&!queue.length)setSync('☁ Đã đồng bộ Google Sheet');return}
+  flush.busy=true;setSync(`☁ Đang đồng bộ ${queue.length} thay đổi…`);
+  try{while(queue.length){const op=queue[0];await remote(op.a,op.p);queue.shift();ls.set(K.q,queue)}setSync('☁ Đã đồng bộ Google Sheet')}
+  catch(e){setSync(`⚠ Chưa đồng bộ ${queue.length} thay đổi (mất mạng?) — sẽ tự gửi lại`)}
+  flush.busy=false;
+}
+function enqueue(a,p){
+  if(a==='save')queue=queue.filter(o=>!(o.a==='save'&&o.p.id===p.id));
+  queue.push({a,p});ls.set(K.q,queue);saveLocal();
+  if(!online()){setSync('📱 Đang lưu trong máy này — vào ⚙ để kết nối Google Sheet');return}
+  clearTimeout(enqueue.t);enqueue.t=setTimeout(flush,600);
+}
+addEventListener('online',flush);setInterval(flush,30000);
+
+/* ===== Bản đồ ===== */
+let houses=[],markers={},filt={moi:1,dang:1,ban:1},onlyDrop=false,q='',cur=null,mode='list',sort='new',me=null,follow=false,watchId=null,placing=null;
+const map=L.map('map',{zoomControl:false,preferCanvas:true,tap:true}).setView([10.7335,106.7175],14);
+const osm=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:20,maxNativeZoom:19,attribution:'© OpenStreetMap'}).addTo(map);
+const sat=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:20,maxNativeZoom:19,attribution:'© Esri'});
+L.control.layers({'Bản đồ':osm,'Vệ tinh':sat},null,{position:'topright'}).addTo(map);
+document.querySelector('.leaflet-top.leaflet-right').style.marginTop='118px';
+const meDot=L.marker([0,0],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[18,18],iconAnchor:[9,9]}),interactive:false,zIndexOffset:1000});
+const meAcc=L.circle([0,0],{radius:1,color:'#2563eb',weight:1,fillOpacity:.1,interactive:false});
+
+const title=h=>h.ten||h.diaChi||'Nhà chưa đặt tên';
+const hay=h=>(h._hay||(h._hay=[h.ten,h.diaChi,h.phuong,h.chuNha,h.sdt,h.gia,h.moTa].join(' ').toLowerCase()))+' '+(h.ghiChu||[]).map(n=>n.n).join(' ').toLowerCase();
+const shown=h=>filt[h.trangThai]&&(!onlyDrop||dropOf(h)>0)&&(!q||hay(h).includes(q));
+const dist=h=>me?map.distance([me.lat,me.lng],[h.lat,h.lng]):Infinity;
+const fmtD=m=>m===Infinity?'':m<1000?Math.round(m)+' m':(m/1000).toFixed(1).replace('.',',')+' km';
+
+function drawMarkers(){
+  for(const id in markers)if(!houses.some(h=>h.id===id)){map.removeLayer(markers[id]);delete markers[id]}
+  for(const h of houses){
+    let m=markers[h.id];
+    if(!m){m=markers[h.id]=L.circleMarker([h.lat,h.lng],{radius:8,weight:2.5,color:'#fff',fillOpacity:1});m.on('click',()=>openHouse(h.id))}
+    const sel=cur&&cur.id===h.id;
+    const dn=dropOf(h)>0;
+    m.setLatLng([h.lat,h.lng]);m.setStyle({fillColor:ST[h.trangThai].c,radius:sel?12:dn?9:8,color:sel?'#111':dn?'#f59e0b':'#fff',weight:sel?3:dn?4:2.5});
+    (shown(h)||sel)?m.addTo(map):map.removeLayer(m);
+    if(sel)m.bringToFront();
+  }
+}
+function drawChips(){
+  $('chips').innerHTML=Object.entries(ST).map(([k,s])=>`<button class="chip${filt[k]?'':' off'}" data-k="${k}"><i style="background:${s.c}"></i>${s.t} ${houses.filter(h=>h.trangThai===k).length}</button>`).join('')+
+    `<button class="chip${onlyDrop?'':' off'}" data-k="drop" style="text-decoration:none"><i style="background:#fff;border:3px solid #f59e0b"></i>↓ Giảm giá ${houses.filter(h=>dropOf(h)>0).length}</button>`;
+}
+function setSheet(h){document.documentElement.style.setProperty('--sheet',h);$('sheet').style.height=''}
+const SH={min:'96px',mid:'46vh',max:'calc(100vh - 120px)'};
+let shState='min';const sheetTo=s=>{shState=s;setSheet(SH[s])};
+
+function renderList(){
+  mode='list';cur=null;
+  $('sh').innerHTML=`<h2>${houses.filter(shown).length} căn</h2><div class="tabs"><button data-sort="near" class="${sort==='near'?'on':''}">Gần tôi</button><button data-sort="new" class="${sort==='new'?'on':''}">Mới</button><button data-sort="cheap" class="${sort==='cheap'?'on':''}">Rẻ so TB</button></div>`;
+  let l=houses.filter(shown);
+  const df=h=>{const a=analyze(h);return a.diff==null?1e9:a.diff};
+  l=sort==='near'&&me?l.sort((a,b)=>dist(a)-dist(b)):sort==='cheap'?l.sort((a,b)=>df(a)-df(b)):l.sort((a,b)=>sk(b.capNhat).localeCompare(sk(a.capNhat)));
+  const max=150;
+  const line=h=>{const a=analyze(h),dn=dropOf(h);return `<small>${esc([h.phuong,h.gia,h.dienTich&&h.dienTich+' m²'].filter(Boolean).join(' · '))}${dn?`<span class="bdg dn">↓${Math.round(dn)}%</span>`:''}</small>`+
+    (a.v?`<small><b>${fM2(a.v)}</b>${a.diff!=null?` · <span class="${a.diff<=-10?'lo':a.diff>=10?'hi':''}">${pc(a.diff)} so TB</span>`:''}</small>`:'')};
+  $('sb').innerHTML=(sort==='near'&&!me?`<div class="empty">Bật vị trí (nút ◎) để xem nhà gần bạn.</div>`:'')+
+   (sort==='cheap'?`<div class="meta" style="margin-bottom:4px">Xếp theo giá/m² so với trung bình cùng loại (mặt tiền / hẻm) trong phường — căn rẻ nhất lên đầu.</div>`:'')+
+   (l.length?l.slice(0,max).map(h=>`<button class="item" data-id="${esc(h.id)}"><i style="background:${ST[h.trangThai].c}"></i><span class="t"><b>${esc(title(h))}</b>${line(h)}${h.ghiChu.length?`<small>📝 ${h.ghiChu.length} ghi chú</small>`:''}</span><span class="d">${fmtD(dist(h))}</span></button>`).join('')+(l.length>max?`<div class="empty">Đang hiện ${max}/${l.length} căn — gõ tìm kiếm hoặc dùng "Gần tôi" để thu hẹp.</div>`:'')
+   :`<div class="empty">${houses.length?'Không có căn nào khớp.':'Chưa có căn nào. Bấm ＋ để thêm.'}</div>`);
+  drawMarkers();
+}
+function renderForm(){
+  const h=cur;if(!h)return;mode='form';
+  $('sh').innerHTML=`<h2>${esc(title(h))}</h2><button class="x" id="fx" aria-label="Đóng">×</button>`;
+  const f=(k,lab,type='text',ph='')=>`<label for="f_${k}">${lab}</label><input class="in" id="f_${k}" data-k="${k}" type="${type}" placeholder="${ph}" value="${esc(h[k])}">`;
+  const dtk=(String(h.moTa||'').match(/https:\/\/[a-z0-9-]+\.daitheky\.net\/\S+/)||[])[0];
+  const d=dist(h);
+  $('sb').innerHTML=`
+   <div class="st">${Object.entries(ST).map(([k,s])=>`<button data-st="${k}" style="border-color:${s.c};${h.trangThai===k?`background:${s.c};color:#fff`:`color:${s.c}`}">${s.t}</button>`).join('')}</div>
+   <div class="acts">
+     <a class="btn blue w" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${h.lat},${h.lng}">🧭 Chỉ đường${d<Infinity?' · '+fmtD(d):''}</a>
+     ${dtk?`<a class="btn w" target="_blank" rel="noopener" href="${esc(dtk)}">Tin daitheky ↗</a>`:''}
+   </div>
+   ${h.goDtk?`<div class="gone">🟣 Tin đã gỡ khỏi daitheky từ ${esc(h.goDtk.split('|')[0])} — app đã tự chuyển sang Đã bán / Dừng bán.</div>`:''}
+   <div id="anl">${anlHTML(h)}</div>
+   <div id="tgs">${tagHTML(h)}</div>
+   <label for="nNew">Ghi chú khảo sát (${h.ghiChu.length})</label>
+   <textarea class="in" id="nNew" rows="3" placeholder="Hẻm xe hơi, nhà nở hậu, chủ cần bán gấp…"></textarea>
+   <div class="acts"><button class="btn pri w" id="nAdd">Lưu ghi chú</button></div>
+   ${[...h.ghiChu].map((n,i)=>({...n,i})).reverse().map(n=>`<div class="note"><time>${esc(n.t)}</time>${esc(n.n)}<button class="del" data-ni="${n.i}" aria-label="Xoá ghi chú">×</button></div>`).join('')}
+   <label>Vị trí</label>
+   <div class="acts"><button class="btn w" id="pMe">📍 Đặt tại chỗ tôi đứng</button><button class="btn w" id="pMap">Chạm bản đồ để dời</button></div>
+   <div class="meta">${(+h.lat).toFixed(5)}, ${(+h.lng).toFixed(5)}</div>
+   ${f('ten','Tên / mã căn')}
+   ${f('diaChi','Địa chỉ')}
+   <div class="r2"><div>${f('phuong','Phường')}</div><div>${f('gia','Giá')}</div></div>
+   <div class="r2"><div>${f('dienTich','Diện tích (m²)','text')}</div><div>${f('ngang','Ngang (m)','text')}</div></div>
+   <div class="r2"><div>${f('soTang','Số tầng','text')}</div><div>${f('thueThang','Đang cho thuê (tr/tháng)','text','VD: 25')}</div></div>
+   ${f('sdt','SĐT chủ','tel')}
+   ${f('chuNha','Chủ nhà')}
+   <label for="f_moTa">Chú thích</label><textarea class="in" id="f_moTa" data-k="moTa" rows="6">${esc(h.moTa)}</textarea>
+   <div class="acts"><button class="btn red w" id="hDel">Xoá căn này</button></div>
+   <div class="meta">Sửa lần cuối: ${esc(h.capNhat||'')}</div>`;
+  h._g0=h.gia;
+  drawMarkers();
+}
+function anlHTML(h){
+  const a=analyze(h,true);
+  if(!a.v)return `<div class="card"><b>Chưa tính được giá/m²</b><div class="meta">Nhập Giá (VD: 6,95 tỷ) và Diện tích ở phần thông tin bên dưới.</div></div>`;
+  const cls=x=>x<=-10?'lo':x>=10?'hi':'';
+  const row=(k,v)=>`<div class="row"><span>${k}</span><b>${v}</b></div>`;
+  const L=h.lichSuGia||[],dn=dropOf(h);
+  return `<div class="card">
+    <div class="big">${esc(h.gia)} · ${f1(a.d)} m² → ${fM2(a.v)}${dn?`<span class="bdg dn">↓${Math.round(dn)}%</span>`:''}</div>
+    ${L.length>1?`<div class="hist">Lịch sử giá: ${L.map(x=>`${esc(x.gia)}${x.t?` <small>(${esc(String(x.t).slice(0,10))})</small>`:''}`).join(' → ')}</div>`:''}
+    <div style="margin-top:8px">
+    ${row(`${a.ref.lab} (${a.ref.n} căn)`,`${fM2(a.ref.m)} · <span class="${cls(a.diff)}">${pc(a.diff)}</span>`)}
+    ${a.near?row(`Quanh 500 m (${a.near.n} căn)`,`${fM2(a.near.m)} · <span class="${cls((a.v/a.near.m-1)*100)}">${pc((a.v/a.near.m-1)*100)}</span>`):''}
+    ${row(`Giá tham khảo: TB ${pc(a.adj)} theo điểm mạnh/yếu so với căn trung bình`,`≈ ${money(a.fair)} · <span class="${cls(a.vsFair)}">${pc(a.vsFair)}</span>`)}
+    ${a.yield?row(`Dòng tiền ${f1(a.thue)} tr/tháng`,`lợi suất ${f1(a.yield)}%/năm`):''}
+    </div>
+    <div class="verdict ${a.verdict.c}">${esc(a.verdict.t)}</div>
+    <div class="meta">% = giá/m² căn này so với mức so sánh (âm = rẻ hơn). Giá tham khảo là ước lượng thô từ trung bình khu vực ± điểm mạnh/yếu bên dưới.</div>
+  </div>`;
+}
+function tagHTML(h){
+  const T=tagsOf(h);
+  const grp=(p,lab)=>`<label>${lab}</label><div class="tgs">${Object.keys(TAGS).filter(k=>TAGS[k].p===p).map(k=>{const s=T[k],t=TAGS[k];
+    return `<button class="tg${s.on?' on '+p:''}" data-tg="${k}">${s.on?'✓ ':''}${t.t}${s.on&&s.src==='tin'?' <em>· từ tin</em>':''}${s.src==='ks'?' <em>· khảo sát</em>':''}</button>`}).join('')}</div>`;
+  return grp('p','Điểm mạnh — bấm để đánh dấu / bỏ khi khảo sát')+grp('m','Điểm yếu (tin đăng thường không ghi — xác nhận khi đi xem)')+grp('i','Khác');
+}
+function refreshAnl(){if(!cur||mode!=='form')return;$('anl')&&($('anl').innerHTML=anlHTML(cur));$('tgs')&&($('tgs').innerHTML=tagHTML(cur))}
+function openHouse(id){
+  cur=houses.find(h=>h.id===id);if(!cur)return;
+  renderForm();if(shState==='min')sheetTo('mid');
+  const p=map.project([cur.lat,cur.lng],Math.max(map.getZoom(),16));p.y+=innerHeight*.2;map.setView(map.unproject(p,Math.max(map.getZoom(),16)));
+}
+function persist(h,quick){
+  h.capNhat=now();h._hay=h._tx=h._tg=null;STATS=null;
+  clearTimeout(persist.t);
+  const go=()=>{saveLocal();enqueue('save',strip(h))};
+  quick?go():persist.t=setTimeout(go,700);
+  drawChips();
+}
+
+/* ===== Định vị ===== */
+function startLoc(center){
+  if(!navigator.geolocation)return toast('Máy không hỗ trợ định vị');
+  if(watchId!=null){if(center&&me)map.setView([me.lat,me.lng],Math.max(map.getZoom(),17));return}
+  toast('Đang lấy vị trí…');
+  watchId=navigator.geolocation.watchPosition(p=>{
+    const first=!me;me={lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy};
+    meDot.setLatLng([me.lat,me.lng]).addTo(map);meAcc.setLatLng([me.lat,me.lng]).setRadius(me.acc).addTo(map);
+    if(first&&center||follow)map.setView([me.lat,me.lng],first?17:map.getZoom());
+    if(first&&mode==='list'){sort='near';renderList()}
+    if(startLoc.cb){const cb=startLoc.cb;startLoc.cb=null;cb(me)}
+  },e=>{watchId=null;toast(e.code===1?'Bạn chưa cho phép vị trí. Vào Cài đặt trình duyệt → Vị trí → Cho phép trang này.':'Không lấy được vị trí, thử ra chỗ thoáng.')},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+}
+function withMe(cb){if(me)return cb(me);startLoc.cb=cb;startLoc(false)}
+$('bLoc').onclick=()=>{if(me){follow=!follow;$('bLoc').classList.toggle('on',follow);if(follow)map.setView([me.lat,me.lng],Math.max(map.getZoom(),17));toast(follow?'Bản đồ đi theo bạn':'Tắt đi theo')}else{follow=true;$('bLoc').classList.add('on');startLoc(true)}};
+map.on('dragstart',()=>{if(follow){follow=false;$('bLoc').classList.remove('on')}});
+if(navigator.permissions)navigator.permissions.query({name:'geolocation'}).then(p=>{if(p.state==='granted')startLoc(true)}).catch(()=>{});
+
+/* ===== Thêm / dời vị trí ===== */
+function newHouse(lat,lng){
+  const h=norm({id:uid(),lat:+lat.toFixed(6),lng:+lng.toFixed(6),trangThai:'moi',ghiChu:[]});
+  houses.push(h);persist(h,true);openHouse(h.id);sheetTo('max');setTimeout(()=>$('f_ten')&&$('f_ten').focus(),250);
+}
+function endPlacing(){placing=null;$('banner').classList.remove('on')}
+$('bAdd').onclick=()=>{placing={type:'new'};$('bnTxt').textContent='Chạm vào bản đồ chỗ căn nhà, hoặc dùng vị trí của bạn';$('banner').classList.add('on');sheetTo('min')};
+$('bnX').onclick=endPlacing;
+$('bnMe').onclick=()=>{const p=placing;endPlacing();withMe(m=>{if(p.type==='new')newHouse(m.lat,m.lng);else movePos(p.h,m)})};
+map.on('click',e=>{if(!placing)return;const p=placing;endPlacing();if(p.type==='new')newHouse(e.latlng.lat,e.latlng.lng);else movePos(p.h,e.latlng)});
+function movePos(h,ll){h.lat=+(+ll.lat).toFixed(6);h.lng=+(+ll.lng).toFixed(6);persist(h,true);openHouse(h.id);toast('Đã dời vị trí')}
+
+/* ===== Sự kiện ===== */
+$('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();if(mode==='list')renderList();else drawMarkers();if(q&&shState==='min')sheetTo('mid')});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;if(b.dataset.k==='drop')onlyDrop=!onlyDrop;else filt[b.dataset.k]^=1;drawChips();mode==='list'?renderList():drawMarkers()});
+$('sh').addEventListener('click',e=>{
+  if(e.target.id==='fx'){renderList();return}
+  const s=e.target.closest('[data-sort]');if(s){sort=s.dataset.sort;if(sort==='near'&&!me)startLoc(true);renderList()}
+});
+$('sb').addEventListener('click',e=>{
+  const it=e.target.closest('.item');if(it)return openHouse(it.dataset.id);
+  const h=cur;if(!h)return;
+  const st=e.target.closest('[data-st]');if(st){h.trangThai=st.dataset.st;persist(h,true);renderForm();toast('Đã đổi: '+ST[h.trangThai].t);return}
+  const tg=e.target.closest('[data-tg]');
+  if(tg){const k=tg.dataset.tg,s=tagsOf(h)[k];h.khaoSat={...(h.khaoSat||{})};const v=s.on?0:1;
+    if(!!v===s.auto)delete h.khaoSat[k];else h.khaoSat[k]=v;persist(h,true);refreshAnl();return}
+  const nd=e.target.closest('[data-ni]');if(nd){h.ghiChu.splice(+nd.dataset.ni,1);persist(h,true);renderForm();return}
+  if(e.target.id==='nAdd'){const v=$('nNew').value.trim();if(!v)return $('nNew').focus();h.ghiChu.push({t:now(),n:v});persist(h,true);renderForm();toast('Đã lưu ghi chú')}
+  if(e.target.id==='pMe')withMe(m=>movePos(h,m));
+  if(e.target.id==='pMap'){placing={type:'move',h};$('bnTxt').textContent='Chạm vào bản đồ chỗ đúng của căn nhà';$('banner').classList.add('on');sheetTo('min')}
+  if(e.target.id==='hDel')$('mDel').classList.add('on');
+});
+$('sb').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k||!cur)return;cur[k]=e.target.value;persist(cur);
+  if(/^(gia|dienTich|ngang|soTang|thueThang|phuong)$/.test(k)){clearTimeout(refreshAnl.t);refreshAnl.t=setTimeout(refreshAnl,400)}});
+/* sửa giá bằng tay → lưu lịch sử giá */
+$('sb').addEventListener('change',e=>{const h=cur;if(!h||e.target.dataset.k!=='gia')return;
+  const o=giaTr(h._g0),n=giaTr(h.gia);
+  if(o&&n&&Math.abs(o-n)>=1){if(!h.lichSuGia.length)h.lichSuGia.push({t:'',gia:h._g0});h.lichSuGia.push({t:now(),gia:h.gia});h._g0=h.gia;persist(h,true);refreshAnl();drawMarkers();toast(n<o?`Đã ghi giảm giá ${Math.round((o-n)/o*100)}%`:'Đã ghi giá mới vào lịch sử')}});
+$('dNo').onclick=()=>$('mDel').classList.remove('on');
+$('dYes').onclick=()=>{$('mDel').classList.remove('on');const id=cur.id;houses=houses.filter(h=>h.id!==id);cur=null;saveLocal();enqueue('del',id);drawChips();renderList();toast('Đã xoá')};
+
+/* kéo tấm danh sách */
+{let y0=null,h0=0;const g=$('grab');
+ g.addEventListener('pointerdown',e=>{y0=e.clientY;h0=$('sheet').offsetHeight;g.setPointerCapture(e.pointerId)});
+ g.addEventListener('pointermove',e=>{if(y0==null)return;$('sheet').style.height=Math.max(80,h0+y0-e.clientY)+'px'});
+ g.addEventListener('pointerup',e=>{if(y0==null)return;const dy=y0-e.clientY;y0=null;
+   if(Math.abs(dy)<8){sheetTo(shState==='min'?'mid':shState==='mid'?'max':'min');return}
+   const h=$('sheet').offsetHeight,v=innerHeight;sheetTo(h<v*.25?'min':h<v*.65?'mid':'max')});
+ $('sh').addEventListener('click',e=>{if(e.target===$('sh')||e.target.tagName==='H2')sheetTo(shState==='min'?'mid':'min')});
+}
+
+/* ===== Cài đặt, xuất / nhập ===== */
+$('bSet').onclick=()=>{$('cUrl').value=cfg.url;$('cKey').value=cfg.key;$('setInfo').textContent=`${houses.length} căn · ${GAS?'đang chạy trên Google':cfg.url?'đã kết nối Google Sheet':'chỉ lưu trong máy này'}${queue.length?` · ${queue.length} thay đổi chờ gửi`:''}`;showLast();$('mSet').classList.add('on')};
+$('cClose').onclick=()=>$('mSet').classList.remove('on');
+$('cSave').onclick=async()=>{
+  cfg={url:$('cUrl').value.trim(),key:$('cKey').value.trim()};ls.set(K.cfg,cfg);
+  if(!cfg.url){toast('Đã tắt đồng bộ');return}
+  toast('Đang kết nối…');
+  try{const l=await remote('list');
+    if(!l.length&&houses.length){await remote('bulk',houses.map(strip));queue=[];ls.set(K.q,queue);toast(`Đã đưa ${houses.length} căn lên Google Sheet`)}
+    else{await flush();houses=l.map(norm);saveLocal();drawChips();renderList();toast(`Đã kết nối — ${houses.length} căn`)}
+    $('mSet').classList.remove('on');setSync('☁ Đã đồng bộ Google Sheet');
+  }catch(e){toast('Không kết nối được: kiểm tra link và mã bí mật')}
+};
+const dl=(name,txt,type)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},800)};
+const csvCell=v=>/[",\n;]/.test(v=String(v??''))?'"'+v.replace(/"/g,'""')+'"':v;
+$('xJson').onclick=()=>dl('nha-q7-saoluu.json',JSON.stringify(houses.map(strip)),'application/json');
+$('xCsv').onclick=()=>dl('nha-q7.csv','\ufeff'+[COLS.join(','),...houses.map(h=>{const s=strip(h);return COLS.map(c=>csvCell(c==='ghiChu'?h.ghiChu.map(n=>n.t+': '+n.n).join(' | '):c==='lichSuGia'?s.lichSuGia.map(x=>x.gia+(x.t?' ('+x.t+')':'')).join(' \u2192 '):c==='khaoSat'?'':c==='trangThai'?ST[h.trangThai].t:s[c])).join(',')})].join('\n'),'text/csv');
+$('xImp').onclick=()=>$('fImp').click();
+$('fImp').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const l=JSON.parse((await f.text()).replace(/^\ufeff/,''));let n=0;
+    for(const o of l){const h=norm(o);if(!h.lat||!h.lng)continue;h.id=String(h.id||uid());const i=houses.findIndex(x=>x.id===h.id);i<0?houses.push(h):houses[i]=h;n++}
+    saveLocal();if(online()){queue=[];enqueue('bulk',houses.map(strip))}drawChips();renderList();toast(`Đã nhập ${n} căn`);$('mSet').classList.remove('on')}
+  catch(err){toast('Chỉ nhập được file .json sao lưu')}};
+
+/* ===== Cập nhật từ daitheky ===== */
+// Chạy trong trang daitheky (dấu trang). Dùng chính phiên đăng nhập của Chrome, tải hết tin Quận 7 rồi gửi sang app.
+function dtkRun(APP){
+  const AO=new URL(APP).origin;
+  if(!/daitheky\.net$/.test(location.hostname)){alert('Hãy mở trang daitheky (Bí kíp tổng, đã đăng nhập) rồi bấm lại nút này.');return}
+  const w=window.open(APP+'#dtk','nhaq7dtk');
+  if(!w){alert('Chrome chặn cửa sổ mới — cho phép cửa sổ bật lên cho daitheky rồi bấm lại.');return}
+  const box=document.createElement('div');box.style.cssText='position:fixed;z-index:2147483647;left:50%;top:16px;transform:translateX(-50%);background:#15171a;color:#fff;padding:12px 18px;border-radius:12px;font:15px sans-serif;box-shadow:0 4px 20px rgba(0,0,0,.4);max-width:90vw';document.body.appendChild(box);
+  const say=t=>box.textContent='Nhà Q7: '+t,sleep=ms=>new Promise(r=>setTimeout(r,ms));
+  let ready=false;addEventListener('message',e=>{if(e.origin!==AO||!e.data)return;if(e.data.nhaq7==='ready')ready=true;if(e.data.nhaq7==='done'){say('Xong — '+e.data.msg);setTimeout(()=>box.remove(),10000)}});
+  (async()=>{try{
+    const P=XMLHttpRequest.prototype;
+    if(!P.__nq){const o=P.open,h=P.setRequestHeader;P.open=function(m,u){this.__nqu=String(u);return o.apply(this,arguments)};P.setRequestHeader=function(k,v){if(/bi-kip-tong\/search/.test(this.__nqu||''))(window.__nqh=window.__nqh||{})[k]=v;return h.apply(this,arguments)};P.__nq=1}
+    const ok=()=>window.__nqh&&window.__nqh.Authorization;
+    if(!ok()){say('đang lấy quyền truy cập…');const u=new URL(location.href);u.searchParams.set('offset',u.searchParams.get('offset')==='10'?'0':'10');history.pushState({},'',u.href);dispatchEvent(new PopStateEvent('popstate',{state:{}}));for(let i=0;i<40&&!ok();i++)await sleep(250)}
+    if(!ok())throw new Error('hãy mở trang danh sách "Bí kíp tổng" rồi bấm lại');
+    const H=window.__nqh,all={};let total=1e9;
+    const post=b=>new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('POST','https://api-dtk.thangbk.com/bi-kip-tong/search');for(const k in H)x.setRequestHeader(k,H[k]);x.onload=()=>{try{res(JSON.parse(x.responseText).detail)}catch(e){rej(new Error('không đọc được dữ liệu (hết phiên đăng nhập?)'))}};x.onerror=()=>rej(new Error('lỗi mạng'));x.send(JSON.stringify(b))});
+    for(let off=0;off<total&&off<6000;off+=100){
+      say(`đang tải tin Quận 7… ${Object.keys(all).length}/${total<1e9?total:'?'}`);
+      const d=await post({size:100,offset:off,keyword:'',content:'',sorts:{published:'desc'},location:{province:'79',district:['778'],ward:[]},area:{from:0,to:0},price:{from:0,to:10000000},segment:null,attribute:[],serial:'',zone_group:null,owner:null,approval_house_label:null});
+      total=d.total;
+      for(const x of d.data){const l=x.location||{},a=x.additional||{};all[x.id]={id:x.id,title:x.title||'',num:l.number||'',street:l.street||l.address||'',ward:String(l.ward||''),price:(x.price||{}).absolute||0,area:x.area||0,front:a.front||0,floor:a.floor||0,attr:x.attribute||[],pub:x.published||0,desc:String(x.description||'').slice(0,800)}}
+    }
+    const items=Object.values(all);
+    say(`đã tải ${items.length} tin, đang gửi sang app…`);
+    for(let i=0;i<120&&!ready;i++)await sleep(250);
+    if(!ready||w.closed)throw new Error('không mở được app Nhà Q7');
+    w.postMessage({nhaq7:'data',items,total,full:items.length>=total},AO);
+  }catch(e){say('Lỗi: '+e.message)}})();
+}
+const appUrl=location.href.split('#')[0].split('?')[0];
+$('bmk').href='javascript:'+encodeURIComponent(`(${dtkRun})(${JSON.stringify(appUrl)})`);
+$('bmk').onclick=e=>{e.preventDefault();toast('Kéo nút này lên thanh dấu trang Chrome, đừng bấm ở đây')};
+const showLast=()=>{const l=ls.get('nhaQ7_dtk_last',null);$('dtkLast').textContent=l?`Lần cập nhật gần nhất: ${l.t} — ${l.msg}`:'Chưa cập nhật lần nào.'};
+
+const WARD={27466:'Tân Thuận Đông',27469:'Tân Thuận Tây',27472:'Tân Kiểng',27475:'Tân Hưng',27478:'Bình Thuận',27481:'Tân Quy',27484:'Phú Thuận',27487:'Tân Phú',27490:'Tân Phong',27493:'Phú Mỹ'};
+const NEWW={'Bình Thuận':'Tân Thuận','Tân Thuận Đông':'Tân Thuận','Tân Thuận Tây':'Tân Thuận','Phú Thuận':'Phú Thuận','Tân Phú':'Tân Mỹ','Tân Phong':'Tân Hưng','Tân Quy':'Tân Hưng','Tân Kiểng':'Tân Hưng','Tân Hưng':'Tân Hưng'};
+const WC={'Tân Thuận Đông':[10.7575,106.7370],'Tân Thuận Tây':[10.7525,106.7215],'Tân Kiểng':[10.7490,106.7105],'Tân Hưng':[10.7455,106.6985],'Bình Thuận':[10.7405,106.7245],'Tân Quy':[10.7415,106.7120],'Phú Thuận':[10.7290,106.7395],'Tân Phú':[10.7300,106.7200],'Tân Phong':[10.7300,106.7060],'Phú Mỹ':[10.7135,106.7375],'':[10.7335,106.7175]};
+const fmtTs=s=>{if(!s)return '';const d=new Date(s*1000),p=n=>String(n).padStart(2,'0');return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`};
+function houseFromDtk(x){
+  const old=WARD[x.ward]||'';const t=(x.title+' '+x.desc).toLowerCase();
+  const nw=old==='Phú Mỹ'?(t.includes('tân mỹ')?'Tân Mỹ':t.includes('phú thuận')?'Phú Thuận':'Phú Thuận / Tân Mỹ'):(NEWW[old]||'');
+  let ll=null;const g=(x.desc.match(/@(10\.\d{3,}),(106\.\d{3,})/)||x.desc.match(/[?&](?:q|query|ll)=(10\.\d{3,}),\s*(106\.\d{3,})/));if(g)ll=[+g[1],+g[2]];
+  if(!ll){let s=0;for(const c of x.id)s=(s*31+c.charCodeAt(0))>>>0;const c=WC[old]||WC[''];const r=150/111320*((s%1000)/1000),a=((s>>10)%360)*Math.PI/180;ll=[c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)/Math.cos(c[0]*Math.PI/180)]}
+  const tm=x.title.match(/(?<![\d.])(\d+(?:[.,]\d+)?)\s+(đất|c4|\d{1,2})\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s+(\d+(?:[.,]\d+)?)\s*t[ỷỉy]/i);
+  let fr=tm&&num(tm[3])>=1.5&&num(tm[3])<=40?String(num(tm[3])):'',fl=tm?(/đất/i.test(tm[2])?'0':/c4/i.test(tm[2])?'1':tm[2]):'';
+  if(!fr&&x.front>1)fr=String(x.front);if(!fl&&x.floor>1)fl=String(x.floor);
+  const street=String(x.street).replace(/^\s*mặt phố\s*[-+]?\s*/i,'').trim(),num0=/^(nan|none)$/i.test(x.num)?'':x.num,ten=`${num0} ${street}`.trim();
+  return norm({id:'dtk_'+x.id,ten,diaChi:ten+(nw?`, P. ${nw}`:'')+(old?` (cũ: ${old}, Quận 7)`:', Quận 7 cũ'),phuong:nw,lat:+ll[0].toFixed(6),lng:+ll[1].toFixed(6),trangThai:'moi',
+    gia:money(x.price),dienTich:x.area?String(x.area):'',ngang:fr,soTang:fl,
+    moTa:['📍 '+(g?'Vị trí lấy từ link Google Maps của tin':'Vị trí RẤT GẦN ĐÚNG (giữa phường) — cần kéo chấm lại'),(x.attr||[]).join(' · '),'Tin gốc: '+x.title,x.desc.trim(),'Daitheky: https://tuan123.daitheky.net/bi-kip/bi-kip-cong-ty/'+x.id,'Ngày đăng daitheky: '+fmtTs(x.pub)].filter(Boolean).join('\n'),
+    ghiChu:[],lichSuGia:[],khaoSat:{},capNhat:fmtTs(x.pub)});
+}
+function mergeDtk(items,full){
+  const t=now(),by={};houses.forEach(h=>by[h.id]=h);const seen=new Set(),r={down:[],up:[],add:[],gone:[],back:[]},ch=new Set();
+  for(const x of items){
+    const id='dtk_'+x.id;seen.add(id);const h=by[id];
+    if(!h){const n=houseFromDtk(x);houses.push(n);by[id]=n;r.add.push(n);ch.add(n);continue}
+    const o=giaTr(h.gia),n=x.price;
+    if(n&&o&&Math.abs(o-n)/o>=0.005&&money(n)!==money(o)){
+      if(!h.lichSuGia.length)h.lichSuGia.push({t:'',gia:h.gia});
+      h.lichSuGia.push({t,gia:money(n)});const pct=(n-o)/o*100;h.gia=money(n);
+      h.ghiChu.push({t,n:`💰 Daitheky đổi giá: ${money(o)} → ${money(n)} (${pc(pct)})`});
+      (n<o?r.down:r.up).push({h,pct});ch.add(h);
+    }else if(n&&!o){h.gia=money(n);ch.add(h)}
+    if(!h.dienTich&&x.area){h.dienTich=String(x.area);ch.add(h)}
+    if(h.goDtk){ // tin đăng lại → trả về trạng thái trước khi app tự chuyển
+      const prev=h.goDtk.split('|')[1];h.goDtk='';
+      if(h.trangThai==='ban'&&prev&&ST[prev])h.trangThai=prev;
+      h.ghiChu.push({t,n:'♻ Tin đăng lại trên daitheky — app trả về trạng thái '+ST[h.trangThai].t});
+      r.back.push(h);ch.add(h)}
+  }
+  // tin không còn trên daitheky = đã bán / dừng bán → tự chuyển sang màu tím (giữ nguyên ghi chú)
+  if(full)for(const h of houses)if(h.id.startsWith('dtk_')&&!seen.has(h.id)&&!h.goDtk){
+    h.goDtk=t+'|'+h.trangThai;
+    if(h.trangThai!=='ban'){h.trangThai='ban';h.ghiChu.push({t,n:'🟣 Tin đã gỡ khỏi daitheky → app tự chuyển sang Đã bán / Dừng bán'})}
+    r.gone.push(h);ch.add(h)}
+  ch.forEach(h=>{h.capNhat=t;h._hay=h._tx=h._tg=null});STATS=null;
+  saveLocal();
+  if(online()){if(ch.size>25){queue=[];enqueue('bulk',houses.map(strip))}else ch.forEach(h=>enqueue('save',strip(h)))}
+  return r;
+}
+function showReport(r,total){
+  const msg=`${total} tin · ${r.down.length} giảm giá · ${r.up.length} tăng giá · ${r.add.length} tin mới · ${r.gone.length} đã bán/dừng bán`;
+  ls.set('nhaQ7_dtk_last',{t:now(),msg});
+  const it=(h,ex)=>`<button class="item" data-rep="${esc(h.id)}"><i style="background:${ST[h.trangThai].c}"></i><span class="t"><b>${esc(title(h))}</b><small>${esc(h.gia)}${ex||''}</small></span></button>`;
+  const sec=(lab,l,f)=>l.length?`<label>${lab} (${l.length})</label>`+l.slice(0,60).map(f).join(''):'';
+  $('repBody').innerHTML=`<div class="meta">${esc(msg)}</div>`+
+    sec('↓ Giảm giá',r.down.sort((a,b)=>a.pct-b.pct),x=>it(x.h,` · <span class="lo">${pc(x.pct)}</span>`))+
+    sec('↑ Tăng giá',r.up,x=>it(x.h,` · <span class="hi">${pc(x.pct)}</span>`))+
+    sec('Tin mới (vị trí gần đúng — nhớ kéo chấm lại)',r.add,h=>it(h))+
+    sec('Đã bán / dừng bán (tin gỡ khỏi daitheky → đổi sang màu tím)',r.gone,h=>it(h))+
+    sec('Tin đăng lại',r.back,h=>it(h));
+  $('mRep').classList.add('on');drawChips();mode==='list'?renderList():renderForm();
+  return msg;
+}
+$('repClose').onclick=()=>$('mRep').classList.remove('on');
+$('repBody').addEventListener('click',e=>{const b=e.target.closest('[data-rep]');if(!b)return;$('mRep').classList.remove('on');openHouse(b.dataset.rep)});
+let bootDone;const boot=new Promise(r=>bootDone=r);
+addEventListener('message',async e=>{
+  if(!/^https:\/\/[a-z0-9-]+\.daitheky\.net$/.test(e.origin)||!e.data||e.data.nhaq7!=='data'||!Array.isArray(e.data.items))return;
+  await boot;toast('Đang cập nhật giá từ daitheky…');
+  if(online()){try{await flush();const l=await remote('list');if(l.length){houses=l.map(norm);saveLocal()}}catch(err){}}
+  const r=mergeDtk(e.data.items,!!e.data.full);const msg=showReport(r,e.data.total);
+  try{e.source.postMessage({nhaq7:'done',msg},e.origin)}catch(err){}
+});
+if(location.hash==='#dtk'&&window.opener)boot.then(()=>{try{opener.postMessage({nhaq7:'ready'},'*')}catch(e){}});
+
+/* ===== Khởi động ===== */
+(async()=>{
+  houses=ls.get(K.data,[]).map(norm);
+  if(!houses.length){try{const r=await fetch('data.json');if(r.ok){houses=(await r.json()).map(norm);saveLocal();toast(`Đã nạp ${houses.length} căn Quận 7`)}}catch(e){}}
+  drawChips();renderList();sheetTo('min');
+  if(online()){
+    try{await flush();const l=await remote('list');
+      if(l.length){houses=l.map(norm);saveLocal();drawChips();renderList()}
+      else if(houses.length){await remote('bulk',houses.map(strip));toast(`Đã đưa ${houses.length} căn lên Google Sheet`)}
+      setSync(queue.length?`⚠ ${queue.length} thay đổi chờ gửi`:'☁ Đã đồng bộ Google Sheet');
+    }catch(e){setSync('⚠ Đang ngoại tuyến — dùng dữ liệu trong máy, sẽ tự đồng bộ lại')}
+  }else setSync('📱 Đang lưu trong máy này — vào ⚙ để kết nối Google Sheet');
+  bootDone();
+})();
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!GAS)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
