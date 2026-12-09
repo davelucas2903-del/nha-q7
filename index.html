@@ -137,6 +137,8 @@ a.btn{text-decoration:none;color:inherit}
 </section>
 
 <div class="banner" id="banner"><span id="bnTxt">Chạm vào bản đồ để đặt vị trí</span><button class="btn" id="bnMe">Vị trí của tôi</button><button class="btn" id="bnX">Huỷ</button></div>
+<div class="banner" id="gpsBox"><span id="gpsTxt">Đang lấy vị trí GPS…</span><button class="btn" id="gpsOk" style="background:var(--blue)">Dời tới đây</button><button class="btn" id="gpsX">Huỷ</button></div>
+<div class="banner" id="undoBox"><span id="undoTxt">Đã dời vị trí</span><button class="btn" id="undoOk" style="background:#f59e0b;color:#111">↩ Hoàn tác</button><button class="btn" id="undoX">✓</button></div>
 
 <div class="banner" id="drawBar"><span id="drTxt">Chạm điểm bắt đầu, rồi chạm lần lượt các khúc quẹo tới nhà</span>
   <button class="cbtn" data-dc="o" style="background:#f97316" aria-label="Màu cam"></button><button class="cbtn on" data-dc="y" style="background:#eab308" aria-label="Màu vàng"></button><button class="cbtn" data-dc="b" style="background:#0ea5e9" aria-label="Màu xanh"></button>
@@ -623,6 +625,7 @@ function startLoc(center){
     if(first&&center||follow)map.setView([me.lat,me.lng],first?17:map.getZoom());
     if(first&&mode==='list'){sort='near';renderList()}
     if(startLoc.cb){const cb=startLoc.cb;startLoc.cb=null;cb(me)}
+    if(gpsFor){gpsTxt();if(first)map.setView([me.lat,me.lng],Math.max(map.getZoom(),18))}
   },e=>{watchId=null;toast(e.code===1?'Bạn chưa cho phép vị trí. Vào Cài đặt trình duyệt → Vị trí → Cho phép trang này.':'Không lấy được vị trí, thử ra chỗ thoáng.')},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
 }
 function withMe(cb){if(me)return cb(me);startLoc.cb=cb;startLoc(false)}
@@ -638,16 +641,40 @@ function newHouse(lat,lng){
 function endPlacing(){placing=null;$('banner').classList.remove('on')}
 $('bAdd').onclick=()=>{placing={type:'new'};$('bnTxt').textContent='Chạm vào bản đồ chỗ căn nhà, hoặc dùng vị trí của bạn';$('banner').classList.add('on');sheetTo('min')};
 $('bnX').onclick=endPlacing;
-$('bnMe').onclick=()=>{const p=placing;endPlacing();withMe(m=>{if(p.type==='new')newHouse(m.lat,m.lng);else if(p.type==='start'){if(cur!==p.h)openHouse(p.h.id);routeFrom(m,true)}else movePos(p.h,m)})};
+$('bnMe').onclick=()=>{const p=placing;endPlacing();if(p.type==='move')return askGps(p.h);withMe(m=>{if(p.type==='new')newHouse(m.lat,m.lng);else if(p.type==='start'){if(cur!==p.h)openHouse(p.h.id);routeFrom(m,true)}else movePos(p.h,m)})};
 map.on('click',e=>{
   if(draw)return drawAdd(e.latlng);
   if(!placing)return;const p=placing;endPlacing();
   if(p.type==='new')newHouse(e.latlng.lat,e.latlng.lng);
   else if(p.type==='start'){if(cur!==p.h)openHouse(p.h.id);routeFrom(e.latlng,true)}
   else movePos(p.h,e.latlng)});
-function movePos(h,ll){h.lat=+(+ll.lat).toFixed(6);h.lng=+(+ll.lng).toFixed(6);
+function movePos(h,ll){
+  const old={h,lat:h.lat,lng:h.lng,dd:JSON.parse(JSON.stringify(h.duongDi||{}))};
+  h.lat=+(+ll.lat).toFixed(6);h.lng=+(+ll.lng).toFixed(6);
   const redo=!legsOf(h).length||h.duongDi.auto; // đường tự tìm → vẽ lại theo vị trí mới; đường đã sửa tay thì giữ
-  if(redo)h.duongDi={};persist(h,true);openHouse(h.id);toast(redo?'Đã dời vị trí — đang vẽ lại mũi tên':'Đã dời vị trí (đường đã sửa tay được giữ nguyên)')}
+  if(redo)h.duongDi={};persist(h,true);openHouse(h.id);
+  const m=Math.round(map.distance([old.lat,old.lng],[h.lat,h.lng]));
+  showUndo(old,`Đã dời ${esc(title(h))} ${m} m`+(redo?' — đang vẽ lại mũi tên':' (đường sửa tay giữ nguyên)'))}
+/* Hoàn tác lần dời gần nhất (hiện 15 giây) */
+let undoMv=null;
+function showUndo(old,t){undoMv=old;$('undoTxt').innerHTML=t;$('undoBox').classList.add('on');clearTimeout(showUndo.t);showUndo.t=setTimeout(hideUndo,15000)}
+function hideUndo(){undoMv=null;clearTimeout(showUndo.t);$('undoBox').classList.remove('on')}
+$('undoX').onclick=hideUndo;
+$('undoOk').onclick=()=>{const o=undoMv;hideUndo();if(!o)return;const h=o.h;
+  h.lat=o.lat;h.lng=o.lng;h.duongDi=o.dd;persist(h,true);openHouse(h.id);toast('Đã trả căn nhà về vị trí cũ')};
+/* Đặt tại chỗ tôi đứng: xem độ lệch GPS trước khi dời */
+let gpsFor=null;
+function gpsTxt(){if(!gpsFor)return;
+  if(!me){$('gpsTxt').textContent='Đang lấy vị trí GPS…';$('gpsOk').disabled=true;return}
+  const a=Math.round(me.acc);$('gpsOk').disabled=false;
+  $('gpsTxt').innerHTML=`📍 GPS lệch khoảng <b>±${a} m</b> (vòng xanh quanh chấm xanh). `+
+    (a<=10?'✅ Chính xác tốt, dời được.':a<=25?'⚠ Tạm được — đứng sát cổng nhà, chờ vài giây cho số nhỏ lại.':'❌ Lệch nhiều — chờ thêm, ra chỗ thoáng, hoặc Huỷ rồi dùng "Chạm bản đồ để dời".')}
+function askGps(h){endPlacing();hideUndo();gpsFor=h;$('gpsBox').classList.add('on');sheetTo('min');gpsTxt();
+  clearInterval(askGps.i);askGps.i=setInterval(gpsTxt,1000);
+  if(me)map.setView([me.lat,me.lng],Math.max(map.getZoom(),18));else startLoc(false)}
+function endGps(){gpsFor=null;clearInterval(askGps.i);$('gpsBox').classList.remove('on')}
+$('gpsOk').onclick=()=>{const h=gpsFor;endGps();if(h&&me)movePos(h,me)};
+$('gpsX').onclick=()=>{const h=gpsFor;endGps();if(h&&cur===h)sheetTo('mid')};
 
 /* ===== Sự kiện ===== */
 $('q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();if(mode==='list')renderList();else drawMarkers();if(q&&shState==='min')sheetTo('mid')});
@@ -671,7 +698,7 @@ $('sb').addEventListener('click',e=>{
     if(!!v===s.auto)delete h.khaoSat[k];else h.khaoSat[k]=v;persist(h,true);refreshAnl();return}
   const nd=e.target.closest('[data-ni]');if(nd){h.ghiChu.splice(+nd.dataset.ni,1);persist(h,true);renderForm();return}
   if(e.target.id==='nAdd'){const v=$('nNew').value.trim();if(!v)return $('nNew').focus();h.ghiChu.push({t:now(),n:v});persist(h,true);renderForm();toast('Đã lưu ghi chú')}
-  if(e.target.id==='pMe')withMe(m=>movePos(h,m));
+  if(e.target.id==='pMe')askGps(h);
   if(e.target.id==='pMap'){placing={type:'move',h};$('bnTxt').textContent='Chạm vào bản đồ chỗ đúng của căn nhà';$('banner').classList.add('on');sheetTo('min')}
   if(e.target.id==='hDel')$('mDel').classList.add('on');
 });
