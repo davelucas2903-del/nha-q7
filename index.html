@@ -155,6 +155,7 @@ a.btn{text-decoration:none;color:inherit}
   <label>Dữ liệu</label>
   <div class="acts"><button class="btn w" id="xCsv">Xuất Excel</button><button class="btn w" id="xJson">Sao lưu</button><button class="btn w" id="xImp">Nhập file</button></div>
   <input type="file" id="fImp" accept=".json,.csv" hidden>
+  <div class="acts"><button class="btn w" id="dupScan">🔍 Dò căn trùng (1 căn nhiều tin)</button></div>
   <label>Cập nhật giá từ daitheky</label>
   <div class="meta">Trên <b>máy tính</b>: kéo nút xanh dưới đây lên <b>thanh dấu trang</b> của Chrome (một lần). Khi muốn cập nhật: mở daitheky → trang <b>Bí kíp tổng</b> (đã đăng nhập) → bấm dấu trang <b>Cập nhật Nhà Q7</b>. App tự tải toàn bộ tin các khu vực chọn bên dưới, căn nào đổi giá thì ghi giá mới + lịch sử giá, tin mới thì thêm vào bản đồ, tin bị gỡ thì chuyển màu tím.</div>
   <div class="acts"><a class="btn w" id="bmk" href="#">⇪ Cập nhật Nhà Q7</a></div>
@@ -169,6 +170,12 @@ a.btn{text-decoration:none;color:inherit}
   <h3>Kết quả cập nhật daitheky</h3>
   <div id="repBody"></div>
   <div class="acts"><button class="btn pri w" id="repClose">Đóng</button></div>
+</div></div>
+
+<div class="modal" id="mDup"><div class="mc rep">
+  <h3>Dò căn trùng</h3>
+  <div id="dupBody"></div>
+  <div class="acts"><button class="btn pri w" id="dupClose">Đóng</button></div>
 </div></div>
 
 <div class="modal" id="mDel"><div class="mc">
@@ -259,7 +266,7 @@ const med=a=>{a=[...a].sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[n>>1]:(
 function adjOf(h,noMt){const T=tagsOf(h);let a=0;for(const k in TAGS)if(T[k].on&&!(noMt&&k==='mt'))a+=TAGS[k].w;return Math.max(-40,Math.min(50,a))}
 function stats(){
   if(STATS)return STATS;const g={},A={};const add=(k,v,a)=>{(g[k]=g[k]||[]).push(v);A[k]=(A[k]||0)+a};
-  for(const h of houses){const v=gm2(h);if(!v)continue;const w=h.phuong||'?',a1=adjOf(h),a0=adjOf(h,1);add('*',v,a1);add(w,v,a1);add(w+'|'+(tagsOf(h).mt.on?1:0),v,a0)}
+  for(const h of houses){const v=gm2(h);if(!v||dupOf(h))continue;const w=h.phuong||'?',a1=adjOf(h),a0=adjOf(h,1);add('*',v,a1);add(w,v,a1);add(w+'|'+(tagsOf(h).mt.on?1:0),v,a0)}
   STATS={};for(const k in g)STATS[k]={m:med(g[k]),n:g[k].length,a:A[k]/g[k].length};return STATS;
 }
 function refOf(h){
@@ -275,7 +282,7 @@ function analyze(h,full){
   a.diff=(v/ref.m-1)*100;
   if(!full)return a;
   const own=adjOf(h,ref.grp);a.adj=((1+own/100)/(1+ref.a/100)-1)*100;a.fairM2=ref.m*(1+a.adj/100);a.fair=a.fairM2*a.d;a.vsFair=(v/a.fairM2-1)*100;
-  const nb=houses.filter(x=>x!==h&&gm2(x)&&map.distance([h.lat,h.lng],[x.lat,x.lng])<=500).map(gm2);
+  const nb=houses.filter(x=>x!==h&&!dupOf(x)&&gm2(x)&&map.distance([h.lat,h.lng],[x.lat,x.lng])<=500).map(gm2);
   if(nb.length>=3)a.near={m:med(nb),n:nb.length};
   const th=thueOf(h);if(th&&a.g)a.yield=th*12/a.g*100,a.thue=th;
   const P=tagList(h,'p').filter(k=>TAGS[k].w>0).map(k=>TAGS[k].t+(k==='dtien'&&th?` ${f1(th)} tr/tháng`:'')),M=tagList(h,'m').map(k=>TAGS[k].t),I=tagList(h,'i').map(k=>TAGS[k].t);
@@ -336,7 +343,8 @@ const meAcc=L.circle([0,0],{radius:1,color:'#2563eb',weight:1,fillOpacity:.1,int
 
 const title=h=>h.ten||h.diaChi||'Nhà chưa đặt tên';
 const hay=h=>(h._hay||(h._hay=[h.ten,h.diaChi,h.phuong,h.chuNha,h.sdt,h.gia,h.moTa].join(' ').toLowerCase()))+' '+(h.ghiChu||[]).map(n=>n.n).join(' ').toLowerCase();
-const shown=h=>filt[h.trangThai]&&(!onlyDrop||dropOf(h)>0)&&(!q||hay(h).includes(q));
+const dupOf=h=>(h.khaoSat||{}).trungVoi||'';
+const shown=h=>!dupOf(h)&&filt[h.trangThai]&&(!onlyDrop||dropOf(h)>0)&&(!q||hay(h).includes(q));
 const dist=h=>me?map.distance([me.lat,me.lng],[h.lat,h.lng]):Infinity;
 const fmtD=m=>m===Infinity?'':m<1000?Math.round(m)+' m':(m/1000).toFixed(1).replace('.',',')+' km';
 
@@ -344,7 +352,8 @@ function drawMarkers(){
   for(const id in markers)if(!houses.some(h=>h.id===id)){map.removeLayer(markers[id]);delete markers[id]}
   for(const h of houses){
     let m=markers[h.id];
-    if(!m){m=markers[h.id]=L.circleMarker([h.lat,h.lng],{radius:8,weight:2.5,color:'#fff',fillOpacity:1});m.on('click',()=>openHouse(h.id))}
+    if(!m){const id=h.id;m=markers[id]=L.circleMarker([h.lat,h.lng],{radius:8,weight:2.5,color:'#fff',fillOpacity:1});
+      m.on('click',()=>{if(placing&&placing.type==='dup'){const p=placing;endPlacing();const x=houses.find(o=>o.id===id);if(x&&x!==p.h)markDup(p.h,x);else openHouse(p.h.id);return}openHouse(id)})}
     const sel=cur&&cur.id===h.id;
     const dn=dropOf(h)>0;
     m.setLatLng([h.lat,h.lng]);m.setStyle({fillColor:ST[h.trangThai].c,radius:sel?12:dn?9:8,color:sel?'#111':dn?'#f59e0b':'#fff',weight:sel?3:dn?4:2.5});
@@ -353,7 +362,7 @@ function drawMarkers(){
   }
 }
 function drawChips(){
-  $('chips').innerHTML=Object.entries(ST).map(([k,s])=>`<button class="chip${filt[k]?'':' off'}" data-k="${k}"><i style="background:${s.c}"></i>${s.t} ${houses.filter(h=>h.trangThai===k).length}</button>`).join('')+
+  $('chips').innerHTML=Object.entries(ST).map(([k,s])=>`<button class="chip${filt[k]?'':' off'}" data-k="${k}"><i style="background:${s.c}"></i>${s.t} ${houses.filter(h=>h.trangThai===k&&!dupOf(h)).length}</button>`).join('')+
     `<button class="chip${onlyDrop?'':' off'}" data-k="drop" style="text-decoration:none"><i style="background:#fff;border:3px solid #f59e0b"></i>↓ Giảm giá ${houses.filter(h=>dropOf(h)>0).length}</button>`;
 }
 function setSheet(h){document.documentElement.style.setProperty('--sheet',h);$('sheet').style.height=''}
@@ -391,6 +400,7 @@ function renderForm(){
    ${h.goDtk?`<div class="gone">🟣 Tin đã gỡ khỏi daitheky từ ${esc(h.goDtk.split('|')[0])} — app đã tự chuyển sang Đã bán / Dừng bán.</div>`:''}
    <div id="anl">${anlHTML(h)}</div>
    <div id="tgs">${tagHTML(h)}</div>
+   <div id="dupx">${dupHTML(h)}</div>
    <label for="nNew">Ghi chú khảo sát (${h.ghiChu.length})</label>
    <textarea class="in" id="nNew" rows="3" placeholder="Hẻm xe hơi, nhà nở hậu, chủ cần bán gấp…"></textarea>
    <div class="acts"><button class="btn pri w" id="nAdd">Lưu ghi chú</button></div>
@@ -411,6 +421,66 @@ function renderForm(){
   h._g0=h.gia;
   drawMarkers();drawRoute();
 }
+/* ===== Căn trùng (cùng căn, nhiều tin) — lưu ở khaoSat.trungVoi = id căn chính ===== */
+const dupsOf=h=>houses.filter(x=>dupOf(x)===h.id);
+const nrmV=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/\s+/g,' ').trim();
+function srcOf(h){const m=String(h.moTa||'').match(/(?:Chuyên gia|Sếp|UVCG|CG)\s[^,.;()\n]{2,40}/);return m?m[0].trim():''}
+function dtkDay(h){const m=String(h.moTa||'').match(/Ngày đăng daitheky: ([\d\/]+)/);return m?m[1]:''}
+function simScore(a,b){
+  if(Math.abs(a.lat-b.lat)>.008||Math.abs(a.lng-b.lng)>.008)return 0;
+  const d=map.distance([a.lat,a.lng],[b.lat,b.lng]);if(d>800)return 0;
+  const n=x=>parseFloat(String(x||'').replace(',','.'))||0;let s=0;
+  if(n(a.dienTich)&&Math.abs(n(a.dienTich)-n(b.dienTich))<=1)s+=2;
+  if(n(a.ngang)&&Math.abs(n(a.ngang)-n(b.ngang))<=.1)s+=1;
+  if(n(a.soTang)&&n(a.soTang)===n(b.soTang))s+=.5;
+  if(/^\d/.test(a.ten||'')&&nrmV(a.ten)===nrmV(b.ten))s+=3;
+  const ga=giaTr(a.gia),gb=giaTr(b.gia);if(ga&&gb&&Math.abs(ga-gb)/Math.max(ga,gb)<=.1)s+=1;
+  if(d<150)s+=1;return s}
+const kNo=(a,b)=>((a.khaoSat||{}).khongTrung||[]).includes(b.id)||((b.khaoSat||{}).khongTrung||[]).includes(a.id);
+function dupCard(x,h){const n=x.dienTich?x.dienTich+' m²':'',g=x.ngang?'ngang '+x.ngang+'m':'',t=x.soTang?x.soTang+' tầng':'';
+  return `<b>${esc(title(x))}</b><small>${esc([x.gia,n,g,t].filter(Boolean).join(' · '))}</small><small>${esc([srcOf(x),dtkDay(x)].filter(Boolean).join(' · ')||'—')}${h?' · cách '+fmtD(map.distance([h.lat,h.lng],[x.lat,x.lng])):''}</small>`}
+function dupHTML(h){
+  const m=dupOf(h);
+  if(m){const M=houses.find(x=>x.id===m);
+    return `<div class="gone" style="background:#fff7ed;border-color:#fdba74;color:#9a3412">🔗 Căn này là <b>tin trùng</b>, đã gộp vào <b>${esc(M?title(M)+' · '+(M.gia||''):'(căn chính đã xoá)')}</b> — đang ẩn khỏi bản đồ.
+      <div class="acts">${M?`<button class="btn w" data-dgo="${esc(m)}">Mở căn chính</button>`:''}<button class="btn w" data-dun="${esc(h.id)}">Tách ra (không trùng)</button></div></div>`}
+  const d=dupsOf(h);
+  return (d.length?`<div class="card"><div class="big" style="font-size:15px">🔗 Tin khác cùng căn (${d.length})</div>${d.map(x=>`<div class="row"><span>${esc(x.gia||'?')} · ${esc(srcOf(x)||'nguồn khác')}${dtkDay(x)?' · '+dtkDay(x):''}</span><span style="white-space:nowrap"><button class="btn" style="height:34px" data-dgo="${esc(x.id)}">Xem</button> <button class="btn" style="height:34px" data-dun="${esc(x.id)}">Tách</button></span></div>`).join('')}</div>`:'')+
+    `<div class="acts"><button class="btn w" id="dupBtn">🔗 Trùng với căn khác</button></div><div id="dupPick"></div>`}
+function dupPickHTML(h){
+  const c=houses.filter(x=>x!==h&&!dupOf(x)&&!kNo(h,x)).map(x=>({x,s:simScore(h,x)})).filter(o=>o.s>=2.5).sort((a,b)=>b.s-a.s).slice(0,8);
+  return `<div class="card"><div class="meta" style="margin-top:0">Chọn căn trùng. Căn bị ẩn vẫn giữ lại, bấm "Tách" là hiện lại.</div>`+
+    (c.length?c.map(({x})=>`<div style="border-top:1px dashed var(--line);padding:8px 0"><div class="item" style="padding:0;border:0" data-id="${esc(x.id)}"><span class="t">${dupCard(x,h)}</span></div>
+      <div class="acts" style="margin-top:6px"><button class="btn w" style="height:40px" data-dmk="${esc(h.id)}|${esc(x.id)}">Ẩn căn đang mở</button><button class="btn w" style="height:40px" data-dmk="${esc(x.id)}|${esc(h.id)}">Ẩn căn này</button></div></div>`).join('')
+     :`<div class="empty" style="padding:10px 0">Không thấy căn nào giống gần đây.</div>`)+
+    `<div class="acts"><button class="btn w" id="dupMap">Chọn trên bản đồ</button><button class="btn w" id="dupX">Đóng</button></div></div>`}
+function markDup(dup,main,quiet){
+  if(!dup||!main||dup===main)return;
+  for(let i=0;i<5&&dupOf(main);i++){const M=houses.find(x=>x.id===dupOf(main));if(!M||M===dup)break;main=M}
+  if(main===dup)return;
+  if(dupOf(main)){main.khaoSat={...main.khaoSat};delete main.khaoSat.trungVoi} // căn giữ lại luôn hiện
+  const ch=new Set([dup,main]);
+  dupsOf(dup).forEach(x=>{x.khaoSat={...x.khaoSat,trungVoi:main.id};ch.add(x)});
+  dup.khaoSat={...(dup.khaoSat||{}),trungVoi:main.id};
+  main.ghiChu.push({t:now(),n:`🔗 Gộp tin trùng: ${title(dup)} · ${dup.gia||'?'}${srcOf(dup)?' · '+srcOf(dup):''}`});
+  if(dup.trangThai==='dang'&&main.trangThai==='moi')main.trangThai='dang';
+  ch.forEach(x=>persist(x,true));drawMarkers();if(!quiet)openHouse(main.id);toast('Đã gộp — giữ '+title(main)+', ẩn căn trùng');return main}
+function unDup(x){if(!x)return;x.khaoSat={...x.khaoSat};delete x.khaoSat.trungVoi;persist(x,true);drawMarkers();toast('Đã tách — căn hiện lại trên bản đồ')}
+function noDup(a,b){for(const[x,y]of[[a,b],[b,a]]){x.khaoSat={...x.khaoSat,khongTrung:[...new Set([...((x.khaoSat||{}).khongTrung||[]),y.id])]};persist(x,true)}}
+/* Dò trùng toàn app */
+function findDupPairs(){
+  const L=houses.filter(h=>!dupOf(h)).sort((a,b)=>a.lat-b.lat),P=[];
+  for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length&&L[j].lat-L[i].lat<=.008;j++){const s=simScore(L[i],L[j]);if(s>=5&&!kNo(L[i],L[j]))P.push({a:L[i],b:L[j],s})}
+  return P.sort((x,y)=>y.s-x.s)}
+function openDupScan(){
+  const P=findDupPairs();$('mSet').classList.remove('on');
+  $('dupBody').innerHTML=`<div class="meta">${P.length?`Tìm thấy <b>${P.length}</b> cặp nghi trùng (gần nhau, giống số nhà / diện tích / ngang / giá). Chọn căn <b>GIỮ LẠI</b>, căn kia sẽ ẩn (tách lại được).`:'Không thấy cặp nào nghi trùng. 👍'}</div>`+
+    P.slice(0,150).map(({a,b})=>`<div class="card" data-pair="${esc(a.id)}|${esc(b.id)}"><div class="r2"><div class="item" style="padding:0;border:0" data-pid="${esc(a.id)}"><span class="t"><i style="background:${ST[a.trangThai].c};display:inline-block;width:10px;height:10px;border-radius:50%"></i> ${dupCard(a)}</span></div><div class="item" style="padding:0;border:0" data-pid="${esc(b.id)}"><span class="t"><i style="background:${ST[b.trangThai].c};display:inline-block;width:10px;height:10px;border-radius:50%"></i> ${dupCard(b)}</span></div></div>
+      <div class="meta">Cách nhau ${fmtD(map.distance([a.lat,a.lng],[b.lat,b.lng]))}</div>
+      <div class="acts"><button class="btn w" style="height:40px" data-keep="a">Giữ căn trái</button><button class="btn w" style="height:40px" data-keep="b">Giữ căn phải</button><button class="btn w" style="height:40px" data-keep="no">Không trùng</button></div></div>`).join('')+
+    (P.length>150?`<div class="empty">Đang hiện 150/${P.length} cặp — xử lý xong mở lại để xem tiếp.</div>`:'');
+  $('mDup').classList.add('on')}
+
 function anlHTML(h){
   const a=analyze(h,true);
   if(!a.v)return `<div class="card"><b>Chưa tính được giá/m²</b><div class="meta">Nhập Giá (VD: 6,95 tỷ) và Diện tích ở phần thông tin bên dưới.</div></div>`;
@@ -701,7 +771,24 @@ $('sb').addEventListener('click',e=>{
   if(e.target.id==='pMe')askGps(h);
   if(e.target.id==='pMap'){placing={type:'move',h};$('bnTxt').textContent='Chạm vào bản đồ chỗ đúng của căn nhà';$('banner').classList.add('on');sheetTo('min')}
   if(e.target.id==='hDel')$('mDel').classList.add('on');
+  if(e.target.id==='dupBtn'){$('dupPick').innerHTML=dupPickHTML(h);if(shState!=='max')sheetTo('max');return}
+  if(e.target.id==='dupX'){$('dupPick').innerHTML='';return}
+  if(e.target.id==='dupMap'){placing={type:'dup',h};$('bnTxt').textContent='Chạm vào chấm CĂN GIỮ LẠI — căn đang mở sẽ ẩn';$('banner').classList.add('on');sheetTo('min');return}
+  const mk=e.target.closest('[data-dmk]');if(mk){const[a,b]=mk.dataset.dmk.split('|').map(id=>houses.find(x=>x.id===id));markDup(a,b);return}
+  const go=e.target.closest('[data-dgo]');if(go){openHouse(go.dataset.dgo);return}
+  const un=e.target.closest('[data-dun]');if(un){unDup(houses.find(x=>x.id===un.dataset.dun));renderForm();return}
 });
+$('mDup').addEventListener('click',e=>{
+  if(e.target.id==='dupClose'||e.target===$('mDup')){$('mDup').classList.remove('on');drawChips();mode==='list'?renderList():renderForm();return}
+  const pid=e.target.closest('[data-pid]');if(pid){$('mDup').classList.remove('on');openHouse(pid.dataset.pid);return}
+  const k=e.target.closest('[data-keep]');if(!k)return;const card=k.closest('[data-pair]');
+  const[a,b]=card.dataset.pair.split('|').map(id=>houses.find(x=>x.id===id));if(!a||!b)return card.remove();
+  const v=k.dataset.keep;
+  if(v==='no'){noDup(a,b);toast('Đã ghi: không trùng')}
+  else{const keep=v==='a'?a:b,hide=v==='a'?b:a;markDup(hide,keep,true);
+    $('dupBody').querySelectorAll('[data-pair]').forEach(c=>{if(c.dataset.pair.split('|').includes(hide.id))c.remove()})}
+  card.remove()});
+$('dupScan').onclick=openDupScan;
 $('sb').addEventListener('input',e=>{const k=e.target.dataset.k;if(!k||!cur)return;cur[k]=e.target.value;persist(cur);
   if(/^(gia|dienTich|ngang|soTang|thueThang|phuong)$/.test(k)){clearTimeout(refreshAnl.t);refreshAnl.t=setTimeout(refreshAnl,400)}});
 /* sửa giá bằng tay → lưu lịch sử giá */
