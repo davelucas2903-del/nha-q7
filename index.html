@@ -426,15 +426,21 @@ const dupsOf=h=>houses.filter(x=>dupOf(x)===h.id);
 const nrmV=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/đ/g,'d').replace(/\s+/g,' ').trim();
 function srcOf(h){const m=String(h.moTa||'').match(/(?:Chuyên gia|Sếp|UVCG|CG)\s[^,.;()\n]{2,40}/);return m?m[0].trim():''}
 function dtkDay(h){const m=String(h.moTa||'').match(/Ngày đăng daitheky: ([\d\/]+)/);return m?m[1]:''}
-function simScore(a,b){
+// strict (dò toàn app): bắt buộc cùng diện tích — số hẻm như "2581 Huỳnh Tấn Phát" có rất nhiều căn khác nhau
+function simScore(a,b,strict){
   if(Math.abs(a.lat-b.lat)>.008||Math.abs(a.lng-b.lng)>.008)return 0;
   const d=map.distance([a.lat,a.lng],[b.lat,b.lng]);if(d>800)return 0;
   const n=x=>parseFloat(String(x||'').replace(',','.'))||0;let s=0;
-  if(n(a.dienTich)&&Math.abs(n(a.dienTich)-n(b.dienTich))<=1)s+=2;
+  const sameDt=n(a.dienTich)&&Math.abs(n(a.dienTich)-n(b.dienTich))<=1;
+  const ga=giaTr(a.gia),gb=giaTr(b.gia),gd=ga&&gb?Math.abs(ga-gb)/Math.max(ga,gb):1;
+  const ta=nrmV(a.ten),tb=nrmV(b.ten),ca=ta.match(/can thu \d+/),cb=tb.match(/can thu \d+/);
+  if(ca&&cb&&ca[0]!==cb[0])return 0; // "căn thứ 1" / "căn thứ 2" là 2 căn khác nhau
+  if(strict&&(!sameDt||gd>.1))return 0; // dò toàn app: phải cùng diện tích và giá lệch ≤10%
+  if(sameDt)s+=2;
   if(n(a.ngang)&&Math.abs(n(a.ngang)-n(b.ngang))<=.1)s+=1;
   if(n(a.soTang)&&n(a.soTang)===n(b.soTang))s+=.5;
-  if(/^\d/.test(a.ten||'')&&nrmV(a.ten)===nrmV(b.ten))s+=3;
-  const ga=giaTr(a.gia),gb=giaTr(b.gia);if(ga&&gb&&Math.abs(ga-gb)/Math.max(ga,gb)<=.1)s+=1;
+  if(/^\d/.test(a.ten||'')&&ta===tb)s+=3;
+  s+=gd<=.05?1.5:gd<=.1?1:0;
   if(d<150)s+=1;return s}
 const kNo=(a,b)=>((a.khaoSat||{}).khongTrung||[]).includes(b.id)||((b.khaoSat||{}).khongTrung||[]).includes(a.id);
 function dupCard(x,h){const n=x.dienTich?x.dienTich+' m²':'',g=x.ngang?'ngang '+x.ngang+'m':'',t=x.soTang?x.soTang+' tầng':'';
@@ -470,11 +476,11 @@ function noDup(a,b){for(const[x,y]of[[a,b],[b,a]]){x.khaoSat={...x.khaoSat,khong
 /* Dò trùng toàn app */
 function findDupPairs(){
   const L=houses.filter(h=>!dupOf(h)).sort((a,b)=>a.lat-b.lat),P=[];
-  for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length&&L[j].lat-L[i].lat<=.008;j++){const s=simScore(L[i],L[j]);if(s>=5&&!kNo(L[i],L[j]))P.push({a:L[i],b:L[j],s})}
+  for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length&&L[j].lat-L[i].lat<=.008;j++){const s=simScore(L[i],L[j],1);if(s>=6&&!kNo(L[i],L[j]))P.push({a:L[i],b:L[j],s})}
   return P.sort((x,y)=>y.s-x.s)}
 function openDupScan(){
   const P=findDupPairs();$('mSet').classList.remove('on');
-  $('dupBody').innerHTML=`<div class="meta">${P.length?`Tìm thấy <b>${P.length}</b> cặp nghi trùng (gần nhau, giống số nhà / diện tích / ngang / giá). Chọn căn <b>GIỮ LẠI</b>, căn kia sẽ ẩn (tách lại được).`:'Không thấy cặp nào nghi trùng. 👍'}</div>`+
+  $('dupBody').innerHTML=`<div class="meta">${P.length?`Tìm thấy <b>${P.length}</b> cặp nghi trùng (cùng diện tích, giá lệch ≤10%, gần nhau). Cặp chắc chắn nhất ở trên đầu; càng xuống dưới càng nên xem kỹ (KDC nhiều căn giống hệt nhau). Chọn căn <b>GIỮ LẠI</b>, căn kia sẽ ẩn (tách lại được).`:'Không thấy cặp nào nghi trùng. 👍'}</div>`+
     P.slice(0,150).map(({a,b})=>`<div class="card" data-pair="${esc(a.id)}|${esc(b.id)}"><div class="r2"><div class="item" style="padding:0;border:0" data-pid="${esc(a.id)}"><span class="t"><i style="background:${ST[a.trangThai].c};display:inline-block;width:10px;height:10px;border-radius:50%"></i> ${dupCard(a)}</span></div><div class="item" style="padding:0;border:0" data-pid="${esc(b.id)}"><span class="t"><i style="background:${ST[b.trangThai].c};display:inline-block;width:10px;height:10px;border-radius:50%"></i> ${dupCard(b)}</span></div></div>
       <div class="meta">Cách nhau ${fmtD(map.distance([a.lat,a.lng],[b.lat,b.lng]))}</div>
       <div class="acts"><button class="btn w" style="height:40px" data-keep="a">Giữ căn trái</button><button class="btn w" style="height:40px" data-keep="b">Giữ căn phải</button><button class="btn w" style="height:40px" data-keep="no">Không trùng</button></div></div>`).join('')+
